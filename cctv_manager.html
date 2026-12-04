@@ -1,0 +1,95 @@
+<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>BIMA2 | CCTV Manager</title><style>
+*{box-sizing:border-box}body{margin:0;font:16px system-ui,sans-serif;color:#123e5b;background:linear-gradient(145deg,#c9eaff,#f2faff 55%,#d7efff);min-height:100vh}nav{display:flex;align-items:center;flex-wrap:wrap;gap:18px;padding:14px 24px;background:linear-gradient(#148bc9,#07588d);color:white}nav b{margin-right:auto}nav a{color:white;text-decoration:none;font-weight:600}nav a[aria-current]{background:#ffffff30;border-radius:6px;padding:8px 12px}main{max-width:1450px;margin:auto;padding:20px}h1{margin:0;font-size:30px}h2{font-size:21px;margin:24px 0 12px}h3{font-size:18px;margin:0 0 10px}p{line-height:1.5;margin:10px 0}section{border:1px solid #a7cee5;border-radius:12px;padding:18px;background:linear-gradient(145deg,#fff,#edf8ff);box-shadow:0 3px 12px #145e8612;min-width:0;overflow-wrap:anywhere}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}.cctv-form,.cctv-output{display:grid;gap:12px}.cctv-form label,.cctv-output label{display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-weight:600}input:not([type=checkbox]),select{min-width:0;width:100%;padding:10px;border:1px solid #8eb9d2;border-radius:6px;background:white;color:#123e5b;font:inherit}#cctvToken{max-width:480px;display:block;margin:8px 0}button{padding:9px 13px;border:1px solid #85b6d5;border-radius:6px;background:#e3f3ff;color:#124d74;cursor:pointer;font:inherit;font-weight:600}button[type=submit],#cctvLogin{background:#096ca8;color:white}button:disabled{opacity:.5;cursor:default}.cctv-output{margin:12px 0}dialog{max-width:min(460px,92vw);width:100%;border:1px solid #a7cee5;border-radius:12px;padding:22px;color:#123e5b;background:#f8fcff;box-shadow:0 14px 45px #123e5b44}dialog::backdrop{background:#102d4366}dialog h2{margin:0 0 12px}dialog p{white-space:pre-wrap;overflow-wrap:anywhere}dialog form{display:flex;justify-content:flex-end;gap:10px;margin-top:18px}dialog button[value="cancel"]{background:#e3f3ff;color:#124d74}dialog button[hidden]{display:none}dialog button{background:#096ca8;color:white;min-width:80px}small{color:#526e80}aside{border-left:3px solid #348cc2;padding:8px 14px;margin-top:18px;background:#e1f3ff}@media(max-width:760px){.grid{grid-template-columns:1fr}main{padding:12px}nav{padding:12px;gap:12px}section{padding:12px}}
+</style></head><body><nav><b>Bengkalis–Pakning Ferry</b><a href="/inspection">Inspection</a><a href="/inspection/manager" aria-current="page">Manager</a></nav><main><h1>CCTV Connection Manager</h1><p>Konfigurasi perangkat pengirim, akun pembaca RTSP dan monitoring koneksi.</p><section id="cctvManager"><h2>Autentikasi administrator</h2><p>RTMP Push → MediaMTX → RTSP YOLO. Akses administrator diperlukan.</p><label>Token administrator <input id="cctvToken" type="password" autocomplete="off"></label> <button id="cctvLogin">Hubungkan</button> <button id="cctvLogout">Keluar</button><h2>RTMP Publisher — kamera pelabuhan</h2><div class="grid" id="cctvCards"></div><h2>Akun RTSP Reader</h2><p>Akun operasional dan validasi terpisah. Jalur validation terpisah dan aktif hanya saat dibaca. Perubahan akses validation memutus sesi pada jalur validation; operasional tetap memakai /live/.</p><div class="grid" id="readerCards"></div><h2>YOLO Data Publisher — Stock–Flow</h2><p>Hentikan pengirim lama dan hitung counter awal perangkat baru sebelum aktivasi. Simpan menghasilkan token baru dan menolak token sebelumnya. Tidak mengubah stock awal. Data sebelum cutover tidak diterima.</p><div class="grid" id="yoloCards"></div></section><aside>Rotasi token administrator hanya melalui terminal VPS: <code>bash /opt/BIMA2_NEXT/app/rotate_cctv_admin_token.sh</code>. Tidak tersedia penggantian token melalui web.</aside></main><dialog id="noticeDialog" aria-labelledby="noticeTitle" aria-describedby="noticeText"><h2 id="noticeTitle">Informasi</h2><p id="noticeText"></p><form method="dialog"><button id="noticeCancel" value="cancel" hidden>Batal</button><button id="noticeOK" value="ok" autofocus>OK</button></form></dialog><script>
+(()=>{
+const el=id=>document.getElementById(id);
+const pendingNotices=[];
+let activeNotice=null;
+function nextNotice(){const d=el('noticeDialog');if(d.open||activeNotice||!pendingNotices.length)return;const n=pendingNotices.shift();activeNotice=n;el('noticeTitle').textContent=n.title;el('noticeText').textContent=n.text;el('noticeCancel').hidden=!n.resolve;el('noticeOK').textContent=n.okLabel||'OK';d.returnValue='cancel';d.showModal();if(n.resolve)el('noticeCancel').focus()}
+function ask(t,title='Konfirmasi',okLabel='Lanjutkan'){return new Promise(resolve=>{pendingNotices.push({text:String(t),title,resolve,okLabel});nextNotice()})}
+function msg(t,title='Informasi'){const text=String(t);if(text==='Sesi telah berakhir')return;const d=el('noticeDialog');if((d.open&&el('noticeText').textContent===text)||pendingNotices.some(n=>n.text===text))return;pendingNotices.push({text,title});nextNotice()}
+el('noticeDialog').addEventListener('close',()=>{const n=activeNotice;activeNotice=null;if(n?.resolve)n.resolve(el('noticeDialog').returnValue==='ok');nextNotice()});
+const pollErrors=new Map();
+function pollFailure(key,e){if(e.message==='Sesi telah berakhir')return;if(pollErrors.get(key)!==e.message){pollErrors.set(key,e.message);msg(e.message,'Gangguan koneksi')}}
+let token='',cards=new Map(),timer=null,epoch=0,busy=false;
+async function api(path='',body,method=body?'PUT':'GET',base='/api/inspection/cctv'){
+ const t=token,g=epoch;
+ const r=await fetch(base+path,{method,headers:{Authorization:'Bearer '+t,...(body?{'Content-Type':'application/json'}:{})},body:body?JSON.stringify(body):undefined,cache:'no-store'});
+ if(g!==epoch)throw Error('Sesi telah berakhir');
+ if(r.status===401){logout();msg('Token tidak valid atau telah diganti. Masuk kembali.','Autentikasi gagal');throw Error('Sesi telah berakhir')}
+ if(!r.ok){const d=await r.json().catch(()=>({}));throw Error(typeof d.detail==='string'?d.detail:'HTTP '+r.status)}
+ return r.json();
+}
+function make(tag,text){const e=document.createElement(tag);if(text)e.textContent=text;return e}
+function field(form,label,value,type='text'){const l=make('label',label),i=make('input');i.type=type;i.value=value;l.append(i);form.append(l);return i}
+function button(text,fn){const b=make('button',text);b.type='button';b.onclick=fn;return b}
+function build(c){
+ const box=make('section'),title=make('h3',c.port.toUpperCase()),state=make('p'),f=make('form');f.className='cctv-form';box.append(title,state,f);
+ const device=field(f,'Nama perangkat',c.device),kind=make('select');
+ for(const k of ['Larix','OBS','CCTV'])kind.add(new Option(k==='CCTV'?'CCTV fisik / VIGI':k,k));
+ kind.value=c.kind;const kl=make('label','Jenis perangkat');kl.append(kind);f.append(kl);
+ const user=field(f,'Username publisher',c.username),pass=field(f,'Password baru (min. 6 karakter; kosong = tetap)','','password');pass.autocomplete='new-password';pass.minLength=6;pass.maxLength=128;
+ const active=field(f,'Aktif','','checkbox');active.checked=c.enabled;
+ const save=make('button','Simpan konfigurasi');save.type='submit';f.append(save,button('Test koneksi',()=>refresh(true)));
+ const output=make('div');output.className='cctv-output';box.append(output);
+ const rtsp=make('p','RTSP YOLO tetap: '+c.rtsp_url+' (akun campus_reader)');box.append(rtsp);
+ let saved={...c},secret=null,revision=0;
+ function hide(){secret=null;output.replaceChildren();output.append(make('p','Kredensial disembunyikan. Simpan perubahan sebelum menampilkan URL.'),button('Tampilkan konfigurasi perangkat',reveal))}
+ function dirty(){return device.value!==saved.device||kind.value!==saved.kind||user.value!==saved.username||active.checked!==saved.enabled||!!pass.value}
+ async function reveal(){
+  if(dirty()){msg('Simpan perubahan terlebih dahulu.');return}
+  const rev=revision;
+  try{const x=await api('/'+c.port+'/connection',null,'POST');if(rev!==revision||dirty())return;secret=x;renderSecret()}catch(e){msg(e.message)}
+ }
+ function renderSecret(){
+  if(!secret)return;
+  output.replaceChildren();
+  function line(label,value){
+   const l=make('label',label),i=make('input');i.type='password';i.readOnly=true;i.value=value;i.autocomplete='off';
+   l.append(i,button('Lihat',()=>{i.type=i.type==='password'?'text':'password'}),button('Salin',async()=>{try{await navigator.clipboard.writeText(value);msg('Disalin ke clipboard')}catch(e){msg('Clipboard tidak tersedia; gunakan Lihat')}}));output.append(l);
+  }
+  if(saved.kind==='Larix')line('Connection URL',secret.url);
+  else{
+   line('Server Address',secret.server);line('Stream Key',secret.stream_key);
+   output.append(make('small',saved.kind==='OBS'?'OBS: Service Custom; autentikasi sudah berada di Stream Key, jangan isi autentikasi tambahan.':'VIGI: Network Settings → Advanced → RTMP. Dukungan query user/pass pada firmware kamera masih harus diuji.'));
+   line('Alternatif URL lengkap (jika perangkat mendukung)',secret.url);
+  }
+  output.append(button('Sembunyikan kredensial',hide));
+ }
+ f.addEventListener('input',()=>{revision++;hide()});f.addEventListener('change',()=>{revision++;hide()});
+ f.onsubmit=async e=>{e.preventDefault();save.disabled=true;revision++;hide();try{
+  const result=await api('/'+c.port,{device:device.value,kind:kind.value,username:user.value,password:pass.value,enabled:active.checked});
+  saved={...result};device.value=result.device;kind.value=result.kind;user.value=result.username;active.checked=result.enabled;pass.value='';show(result);msg('Konfigurasi tersimpan. Sambungkan ulang kamera bila kredensial berubah.');hide();
+ }catch(e){msg(e.message)}finally{save.disabled=false}};
+ hide();el('cctvCards').append(box);cards.set(c.port,{state});
+}
+function show(c){if(!cards.has(c.port))build(c);cards.get(c.port).state.textContent=(c.enabled?'Aktif':'Nonaktif')+' | '+(c.ready?'ONLINE':'WAITING')+' | Codec: '+(c.tracks||[]).join(', ')+' | Mulai: '+(c.ready_time||'—')+' | Bytes: '+(c.bytes_received??'—')+' | Reader: '+c.readers}
+async function refresh(manual=false){if(!token||busy)return;busy=true;const g=epoch;try{const d=await api();if(g===epoch){d.cameras.forEach(show);pollErrors.delete('cctv');if(manual)msg('Status kamera berhasil diperbarui.','Pemeriksaan koneksi')}}catch(e){if(g===epoch){if(manual)msg(e.message,'Pemeriksaan gagal');else pollFailure('cctv',e)}}finally{busy=false}}
+async function loadReaders(){
+ const root=el('readerCards');root.replaceChildren();
+ try{
+ const data=await api('/readers/accounts');
+ for(const account of data.accounts){
+ const box=make('section'),f=make('form');f.className='cctv-form';
+ box.append(make('h3',account.username==='campus_reader'?'Operasional YOLO — campus_reader':'Validasi — campus_validation'),f);
+ const pw=field(f,'Password baru (min. 6 karakter)','','password');pw.minLength=6;pw.maxLength=128;pw.autocomplete='new-password';
+ const enabled=field(f,'Aktif','','checkbox');enabled.checked=account.enabled;
+ const ports=['bengkalis','pakning'].map(p=>{const i=field(f,p,'','checkbox');i.checked=account.ports.includes(p)||!account.enabled;return [p,i]});
+ const save=make('button','Simpan akun');save.type='submit';f.append(save);
+ const out=make('div');out.className='cctv-output';box.append(out);
+ f.oninput=()=>out.replaceChildren();
+ f.onsubmit=async e=>{e.preventDefault();save.disabled=true;try{const result=await api('/readers/accounts/'+account.username,{password:pw.value,enabled:enabled.checked,ports:ports.filter(([p,i])=>i.checked).map(([p])=>p)});msg('Akun tersimpan. '+(result.disconnected!==undefined?'Sesi validation diputus: '+result.disconnected:'Koneksi baru memakai konfigurasi terbaru.'));await loadReaders()}catch(e){msg(e.message)}finally{save.disabled=false}};
+ box.append(button('Tampilkan URL RTSP tersimpan',async()=>{try{const x=await api('/readers/accounts/'+account.username+'/connection',null,'POST');out.replaceChildren();for(const [port,url] of Object.entries(x.urls)){const i=field(out,port,url,'password');i.readOnly=true;out.append(button('Lihat '+port,()=>i.type=i.type==='password'?'text':'password'),button('Salin '+port,()=>navigator.clipboard.writeText(url).catch(()=>msg('Clipboard gagal'))))}out.append(button('Sembunyikan',()=>out.replaceChildren()))}catch(e){msg(e.message)}}));
+ if(account.username==='campus_validation')box.append(button('Putus sesi validation',async()=>{const g=epoch;if(!await ask('Putus semua sesi validation? Pengguna dengan password valid dapat tersambung kembali.','Konfirmasi pemutusan','Putus sesi')||g!==epoch)return;try{const x=await api('/readers/validation/disconnect',null,'POST');msg('Sesi validation diputus: '+x.disconnected)}catch(e){msg(e.message)}}));
+ root.append(box);
+ }
+ }catch(e){if(e.message!=='Sesi telah berakhir')msg('Reader: '+e.message)}
+}
+const ya=(path='',body,method)=>api(path,body,method,'/api/inspection/yolo');
+async function refreshYolo(){if(!token)return;const g=epoch;try{const d=await ya();pollErrors.delete('yolo');for(const a of d.publishers){const s=el('yoloStatus_'+a.port);if(s)s.textContent=a.status+' | '+(a.device||'—')+' | JSON terakhir: '+(a.last_received||'—')+' | Cutover: '+(a.cutoff||'—')+' | Counter resmi mobil '+a.official_car+' / motor '+a.official_motor+' | Counter sumber '+(a.raw_car??'—')+' / '+(a.raw_motor??'—')}}catch(e){if(g===epoch)pollFailure('yolo',e)}}
+async function loadYolo(){try{const d=await ya();const root=el('yoloCards');root.replaceChildren();for(const a of d.publishers){const box=make('section'),s=make('p'),f=make('form');s.id='yoloStatus_'+a.port;f.className='cctv-form';box.append(make('h3',a.port.toUpperCase()),s,f);const device=field(f,'Identitas komputer',a.device||'PC-KAMPUS-YOLO'),car=field(f,'Counter mobil awal komputer baru','','number'),motor=field(f,'Counter motor awal komputer baru','','number');for(const i of [car,motor]){i.required=true;i.min=0;i.step=1}const enabled=field(f,'Izinkan pengiriman resmi','','checkbox');enabled.checked=a.enabled;const save=make('button','Aktivasi / rekonsiliasi & rotasi token');save.type='submit';f.append(save);const out=make('div');box.append(out);f.onsubmit=async e=>{e.preventDefault();const g=epoch;if(!await ask('Pastikan pengirim lama dihentikan dan counter awal sudah dicatat. Token lama akan dicabut.','Konfirmasi publisher YOLO','Aktivasi')||g!==epoch)return;save.disabled=true;try{await ya('/'+a.port,{device:device.value,enabled:enabled.checked,raw_car:Number(car.value),raw_motor:Number(motor.value)});msg('Publisher diperbarui. Gunakan token baru.');await loadYolo()}catch(e){msg(e.message)}finally{save.disabled=false}};box.append(button('Tampilkan token pengirim',async()=>{try{const x=await ya('/'+a.port+'/connection',null,'POST');out.replaceChildren();const i=field(out,'Token '+a.port,x.token,'password');i.readOnly=true;out.append(button('Lihat',()=>i.type=i.type==='password'?'text':'password'),button('Salin',()=>navigator.clipboard.writeText(x.token)),button('Sembunyikan',()=>out.replaceChildren()))}catch(e){msg(e.message)}}));root.append(box)}await refreshYolo()}catch(e){msg(e.message)}}
+function logout(){pollErrors.clear();for(const n of pendingNotices)if(n.resolve)n.resolve(false);pendingNotices.length=0;if(activeNotice?.resolve){el('noticeDialog').close('cancel')}el('yoloCards').replaceChildren();el('readerCards').replaceChildren();epoch++;token='';clearInterval(timer);cards.clear();el('cctvCards').replaceChildren();el('cctvToken').value=''}
+el('cctvLogin').onclick=async()=>{const t=el('cctvToken').value.trim();if(!t){msg('Masukkan token administrator.','Autentikasi');return}logout();token=t;const g=epoch;el('cctvLogin').disabled=true;try{const d=await api('/readers/accounts');if(g!==epoch)return;msg('Akses administrator berhasil dibuka.','Autentikasi berhasil');refresh();loadReaders();loadYolo();timer=setInterval(()=>{refresh();refreshYolo()},5000)}catch(e){if(g===epoch){logout();msg(e.message,'Autentikasi gagal')}}finally{el('cctvLogin').disabled=false}};
+el('cctvLogout').onclick=async()=>{if(!token)return;const g=epoch;if(!await ask('Keluar dari sesi administrator?','Konfirmasi keluar','Keluar')||g!==epoch)return;logout();msg('Sesi administrator telah ditutup.','Berhasil keluar')};
+})();
+</script></body></html>

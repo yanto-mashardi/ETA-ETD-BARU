@@ -1,0 +1,196 @@
+<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Bengkalis–Pakning Ferry</title><link rel="stylesheet" href="/map-assets/maplibre-gl.css"><script src="/map-assets/maplibre-gl.js"></script><style>
+*{box-sizing:border-box}body{margin:0;font:15px system-ui,sans-serif;color:#102e44;background:#edf5f8}nav{height:54px;background:linear-gradient(100deg,#0c3048,#105776);display:flex;align-items:center;padding:0 18px;color:white;gap:8px}nav b{margin-right:auto}nav a{color:white;text-decoration:none;font-size:13px;font-weight:700;padding:8px 13px;border-radius:9px}nav a.active{background:#ffffff26}main{width:94%;margin:12px auto}h1{margin:0;font-size:30px}.eyebrow{font-size:10px;letter-spacing:1.6px;font-weight:800;color:#0079a6;text-transform:uppercase}.sub{margin:4px 0 18px;color:#6b859b}.layout{display:grid;grid-template-columns:minmax(160px,1fr) minmax(300px,3.15fr) minmax(430px,4.15fr);gap:13px;min-height:calc(100vh - 155px)}.kpis{display:grid;grid-template-rows:repeat(5,1fr);gap:10px}.card,.kpi{background:#fff;border:1px solid #d3e4ec;border-radius:11px;box-shadow:0 4px 13px #14415b08;overflow:hidden}.kpi{display:flex;align-items:center;gap:10px;padding:12px}.symbol{width:35px;height:35px;border-radius:9px;background:#e5f5fa;color:#0086b7;display:grid;place-items:center;flex:none;font-size:21px}.kpi label{display:block;color:#708b9f;font-size:12px;font-weight:800;text-transform:uppercase}.kpi strong{display:block;font-size:25px}.kpi small,.head small{display:block;color:#7791a7;font-size:12px}.head{padding:9px 12px;display:flex;justify-content:space-between}.head b{font-size:17px}.mapcard{display:flex;flex-direction:column}.maparea{flex:1;min-height:400px;position:relative;background:#c7dee2}#map{position:absolute;inset:0}.berths{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:5px}.berth{font-size:11px;border:1px solid #dce8ed;border-radius:6px;padding:6px;display:flex;justify-content:space-between;gap:5px}.berth b{color:#637d8d;text-align:right}.boards{display:grid;grid-template-rows:1.12fr .88fr auto;gap:8px;min-width:0}.scroll{overflow:auto}table{border-collapse:collapse;width:100%;font-size:13px}th{background:#095777;color:white;text-align:left;font-size:11px;text-transform:uppercase;padding:12px 10px}td{padding:15px 10px;border-bottom:1px solid #e0eaf0}tbody tr:nth-child(odd){background:#f7fafb}td strong{font-size:15px}td small{display:block;color:#8299ac}td.time{font-size:20px;font-weight:800;color:#075779}.status{display:inline-block;background:#e7f0f3;border-radius:14px;padding:5px 8px;font-size:10px;font-weight:800;color:#4c6c80;text-align:center}.foot,.empty{font-size:12px;color:#71899a}.empty{padding:20px}.shipicon{border:2px solid #00a4cf;background:white;color:#0085ad;border-radius:50%;width:38px;height:38px;display:grid;place-items:center;font-size:23px}.shipicon.stale{border-color:#8a9da5;color:#798e99}.warn{color:#9b641c;font-size:12px;margin:5px 0}@media(max-width:1100px){.layout{grid-template-columns:1fr 2fr}.boards{grid-column:1/-1}.kpis{min-height:440px}}@media(max-width:650px){.layout{display:flex;flex-direction:column}.kpis{min-height:0;grid-template-columns:repeat(2,1fr);grid-template-rows:auto}.maparea{min-height:350px}nav a{padding:6px}h1{font-size:24px}}
+.berth-marker{width:12px;height:12px;background:#078f82;border:2px solid white;border-radius:50%;box-shadow:0 1px 4px #334155}.vessel-marker{position:absolute;width:38px;height:38px;overflow:visible}.vessel-label{position:absolute;bottom:44px;left:50%;transform:translateX(-50%);white-space:nowrap;background:white;border:1px solid #7598a8;border-radius:5px;padding:4px 7px;font-size:14px;font-weight:750;color:#16455e}.maparea{min-height:440px}#map{width:100%;height:100%}
+/* Desktop information board: all principal panels fit the viewport; only unusually long tables scroll internally. */
+nav button{background:#ffffff20;color:white;border:1px solid #ffffff60;border-radius:7px;padding:7px 12px;font:700 14px system-ui;cursor:pointer}
+@media(min-width:1101px){
+html,body{height:100%;overflow:hidden}
+body{display:flex;flex-direction:column;height:100dvh}
+nav{height:46px;flex:0 0 46px;font-size:19px}nav a{font-size:15px}
+main{width:98%;margin:0 auto;padding:8px 0 10px;flex:1;min-height:0;display:flex;flex-direction:column}
+h1{font-size:clamp(23px,2.1vw,34px);line-height:1.1}.eyebrow{font-size:12px}.sub{font-size:15px;margin:3px 0 7px}
+.warn{font-size:14px;margin:2px 0}.warn:empty{display:none}
+.layout{flex:1;min-height:0;height:auto;grid-template-columns:minmax(175px,1.05fr) minmax(320px,3fr) minmax(430px,4fr);grid-template-rows:minmax(0,1fr);gap:10px}
+.kpis{min-height:0;grid-template-rows:repeat(5,minmax(0,1fr));gap:8px}
+.kpi{min-height:0;padding:8px 10px;gap:8px}.kpi label{font-size:14px;color:#36576d}.kpi strong{font-size:clamp(26px,2.3vw,38px);line-height:1.15}.kpi small,.head small{font-size:13px;color:#526e80}
+.card,.mapcard,.boards{min-height:0}.mapcard .head{flex:none}
+.maparea{flex:1 1 0;min-height:100px}.berths{flex:none}.berth{font-size:13px;padding:5px}
+.mapcard>.scroll{flex:0 1 auto;max-height:32%;min-height:0;overflow:auto}
+.boards{grid-template-rows:minmax(0,1fr) minmax(0,1fr) auto;gap:8px}
+.boards>.card{display:flex;flex-direction:column;min-height:0}.boards .head{flex:none}.boards .scroll{flex:1;min-height:0}
+.head{padding:7px 10px}.head b{font-size:20px}
+table{font-size:15px}th{font-size:13px;padding:9px 7px;position:sticky;top:0;z-index:1}td{padding:9px 7px}td strong{font-size:16px}td small{font-size:12px;color:#526e80}td.time{font-size:23px}.status{font-size:12px;padding:5px 7px}.foot,.empty{font-size:14px;color:#526e80}.empty{padding:12px}
+}
+@media(min-width:1101px) and (max-height:760px){nav{height:40px;flex-basis:40px}main{padding-top:5px}.sub{margin:2px 0 4px}.head{padding:5px 8px}.kpi{padding:5px 7px}.kpi strong{font-size:27px}.kpi label{font-size:13px}.kpi small,.head small{font-size:12px}td{padding:5px 6px}th{padding:7px 6px}.foot{font-size:12px}.mapcard>.scroll{max-height:35%}}
+/* Ocean / sky glossy theme. */
+body{background:linear-gradient(145deg,#c3eaff 0%,#eaf8ff 48%,#b8e1fa 100%);color:#083653}
+nav{background:linear-gradient(180deg,#188ed1 0%,#0875ba 47%,#04538d 50%,#063c69 100%);box-shadow:0 3px 12px #07568a40}
+nav a.active,nav button{background:linear-gradient(180deg,#ffffff44,#ffffff12);border:1px solid #ffffff50}
+.card,.kpi{background:linear-gradient(155deg,#ffffff 0%,#f1fbff 56%,#e0f3ff 100%);border-color:#8dc8e8;box-shadow:0 3px 10px #17699b19,inset 0 1px 0 #fff}
+.kpi{background:linear-gradient(145deg,#fff 0%,#edfaff 45%,#d3eeff 100%)}
+.symbol{background:linear-gradient(180deg,#b5ecff,#7acbf6);color:#075a93;box-shadow:inset 0 1px 0 white}
+.kpi strong,.head b,h1{color:#073d67}.head{background:linear-gradient(180deg,#ffffff,#e5f5ff)}
+th{background:linear-gradient(180deg,#168fce,#0966a8);color:white}
+tbody tr:nth-child(odd){background:#eaf7ff}.status{background:#cfeaff;color:#084f80}
+.berths{background:#d7efff}.berth{background:linear-gradient(180deg,#fff,#e4f5ff);border-color:#9acde9}
+.shipicon{background:linear-gradient(180deg,#fff,#d4f1ff);border-color:#0786cf;color:#0869a7}
+.shipicon.stale{background:#eef2f5;border-color:#8a9da5;color:#798e99}
+.maparea{min-height:440px}@media(min-width:1101px){.maparea{min-height:100px}}
+
+/* Large type for public arrival/departure information boards. */
+.boards .head b{font-size:24px;line-height:1.2}
+.boards .head small{font-size:17px;line-height:1.35;color:#315c78}
+.boards table{font-size:18px;line-height:1.3}
+.boards th{font-size:16px;line-height:1.25;padding:11px 8px;white-space:normal}
+.boards td{font-size:18px;padding:12px 8px}
+.boards td strong{font-size:20px;line-height:1.25}
+.boards td small{font-size:14px}
+.boards td.time{font-size:30px;font-weight:800}
+.boards .status{font-size:15px;line-height:1.3;padding:7px 9px}
+.boards .empty{font-size:18px;color:#315c78;padding:16px 12px}
+.boards .foot{font-size:15px;line-height:1.3;color:#315c78}
+@media(min-width:1101px) and (max-height:760px){.boards .head b{font-size:23px}.boards .head small{font-size:16px}.boards th{padding:8px 7px}.boards td{padding:8px 7px}.boards .empty{padding:12px 9px}}
+@media(max-width:650px){.boards .head b{font-size:22px}.boards th{font-size:14px}.boards td{font-size:16px}.boards td strong{font-size:18px}.boards td.time{font-size:26px}.boards .status{font-size:13px}}
+.boards td.time.incoming{color:#006ac9}.boards td.time.berthed{color:#087a39}.boards td.time.actual{color:#111}.boards td.time.late{color:#c51b28}.boards td.time.unknown{color:#64748b}.boards td.time{white-space:nowrap}.boards td.time .estimate-label{color:#526e80;font-weight:400;font-size:13px;line-height:1.2}/* Exact-position markers and a local terminal inset. Only the browser draws these maps. */
+#terminalInset{position:absolute;left:8px;bottom:8px;width:42%;height:39%;min-height:132px;max-width:260px;max-height:245px;border:2px solid #427c9e;border-radius:6px;overflow:hidden;background:#c7dee2;z-index:2;box-shadow:0 2px 8px #123b4f35}
+#insetMap{position:absolute;inset:0}
+.inset-caption{position:absolute;top:3px;left:3px;z-index:2;background:#fffffff0;border:1px solid #86a7ba;border-radius:3px;padding:3px 5px;font-size:10px;font-weight:750;color:#16455e;pointer-events:none}
+#terminalInset .maplibregl-ctrl-scale{font-size:9px;padding:0 3px;line-height:12px}
+#terminalInset .maplibregl-ctrl-bottom-left .maplibregl-ctrl{margin:0 0 3px 3px}
+#terminalInset .maplibregl-ctrl-bottom-right .maplibregl-ctrl{margin:0 3px 3px 0}
+.vessel-marker{width:34px;height:34px}.vessel-marker .shipicon{width:34px;height:34px;font-size:20px;border-width:1.5px}
+.vessel-marker .fix-dot{position:absolute;left:50%;top:50%;width:4px;height:4px;transform:translate(-50%,-50%);border-radius:50%;background:#075a93;border:1px solid white;pointer-events:none}
+.vessel-marker .vessel-label{font-size:13px;padding:3px 5px;bottom:38px;pointer-events:none;z-index:2;white-space:normal;overflow-wrap:anywhere;width:max-content;max-width:220px}
+.inset-vessel{width:28px;height:28px}.inset-vessel .shipicon{width:28px;height:28px;font-size:17px;border-width:1px}.inset-vessel .vessel-label{font-size:11px;padding:2px 3px;bottom:32px;max-width:160px}
+.inset-berth{width:8px;height:8px;border-width:1px}.inset-berth-label{position:absolute;left:50%;top:10px;transform:translateX(-50%);white-space:nowrap;background:#ffffffec;padding:1px 3px;font-size:9px;border-radius:2px;color:#24536c;pointer-events:none}
+@media(max-width:650px){#terminalInset{width:46%;height:42%}}
+</style></head><body><nav><b>Bengkalis–Pakning Ferry</b><a href="/bengkalis">Bengkalis</a><a href="/pakning">Pakning</a><a href="/inspection">Inspection</a><button id="fullscreen" type="button" aria-label="Layar penuh">Layar penuh</button></nav><main><div class="eyebrow">Ferry Information Board</div><h1 id="title"></h1><p class="sub" id="intro"></p><div id="notice" class="warn">Menunggu data AIS...</div><div class="layout"><aside class="kpis" id="kpis"></aside><section class="card mapcard"><div class="head"><div><b>Peta Kapal Realtime</b><small id="mapStatus">Memuat CARTO Voyager</small></div></div><div class="maparea"><div id="map">Memuat peta...</div><div id="terminalInset" aria-label="Peta detail terminal"><div id="insetMap"></div><div id="insetCaption" class="inset-caption"></div></div></div><div class="berths" id="berths"></div></section><div class="boards"><section class="card"><div class="head"><div><b id="arrivalTitle"></b><small>Kapal menuju terminal atau sudah tiba</small></div></div><div class="scroll"><table><thead><tr><th>Kapal</th><th>Dari</th><th>ETA</th><th>Kecepatan</th><th>Jarak</th><th>Status kedatangan</th></tr></thead><tbody id="arrivals"></tbody></table></div></section><section class="card"><div class="head"><div><b id="departureTitle"></b><small>Estimasi dan keberangkatan aktual pada siklus aktif</small></div></div><div class="scroll"><table><thead><tr><th>Kapal</th><th>Tujuan</th><th>ETD</th><th>Dermaga</th><th>Status</th></tr></thead><tbody id="departures"></tbody></table></div></section><div class="foot">Jam ETA/ETD: biru = estimasi awal; hijau = estimasi saat sandar; hitam = aktual tidak terlambat; merah = aktual terlambat; abu-abu = tanpa pembanding. (Estimasi) = waktu prediksi.</div></div></div></main><script>
+const port=location.pathname==='/pakning'?'PAKNING':'BENGKALIS',other=port==='BENGKALIS'?'PAKNING':'BENGKALIS',name=port==='BENGKALIS'?'Bengkalis':'Pakning', $=id=>document.getElementById(id), el=(tag,t,cl)=>{let e=document.createElement(tag);e.textContent=t??'—';if(cl)e.className=cl;return e},tm=v=>v&&Number.isFinite(Date.parse(v))?new Date(v).toLocaleTimeString('id-ID',{timeZone:'Asia/Jakarta',hour:'2-digit',minute:'2-digit'}):'—',num=(v,d)=>v!==null&&v!==undefined&&v!==''&&Number.isFinite(Number(v))?Number(v).toFixed(d):'—';
+$('title').textContent=name+' Ferry Terminal';$('intro').textContent='Informasi terminal ini: kedatangan ke '+name+', keberangkatan dari terminal, posisi kapal, dan antrean kendaraan.';$('arrivalTitle').textContent='Kedatangan ke '+name;$('departureTitle').textContent='Keberangkatan dari '+name;document.querySelector('nav a[href="/'+port.toLowerCase()+'"]').classList.add('active');
+$('fullscreen').addEventListener('click',async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen()}catch(e){$('notice').textContent='Layar penuh tidak tersedia: '+e.message}});document.addEventListener('fullscreenchange',()=>{$('fullscreen').textContent=document.fullscreenElement?'Keluar layar penuh':'Layar penuh';if(map)map.resize();if(insetMap)insetMap.resize()});
+const berths=[['BKL-01','BENGKALIS',1.449921,102.136747],['BKL-02','BENGKALIS',1.449491,102.138242],['PKN-01','PAKNING',1.380001,102.148561],['PKN-02','PAKNING',1.37879,102.149836]];
+let map=null,insetMap=null,markers=[],insetMarkers=[],lastRows=[],lastValid=()=>false;const styleUrl='https://basemaps.cartocdn.com/gl/voyager-gl-style/style.json';$('insetCaption').textContent='Detail Dermaga '+name;
+function initMap(){
+ if(!window.maplibregl){$('map').textContent='MapLibre JS gagal dimuat dari VPS';return}
+ try{
+ $('map').replaceChildren();
+ map=new maplibregl.Map({container:$('map'),style:styleUrl,center:[102.1435,1.4145],zoom:11.55,attributionControl:false});
+ map.addControl(new maplibregl.NavigationControl({showCompass:false}),'top-right');
+ map.addControl(new maplibregl.AttributionControl({compact:true}),'bottom-right');
+ map.on('load',()=>{$('mapStatus').textContent='CARTO Voyager · MapLibre GL';map.resize();map.fitBounds([[102.136747,1.37879],[102.149836,1.449921]],{padding:{top:48,bottom:32,left:85,right:85},duration:0,maxZoom:12.5});drawMarkers(lastRows,lastValid)});
+ map.on('error',e=>{$('mapStatus').textContent='Peta: '+(e.error?.message||'resource gagal dimuat')});
+ new ResizeObserver(()=>{if(map)map.resize();if(insetMap)insetMap.resize()}).observe($('map'));
+ map.on('move',()=>arrangeLabels(map,markers));
+ drawMarkers(lastRows,lastValid);
+ initInset();
+ }catch(e){map=null;$('map').textContent='MapLibre: '+e.message}
+}
+function kpi(icon,label,value,note){const a=el('div','','kpi'),b=el('div',icon,'symbol'),c=el('div','');c.append(el('label',label),el('strong',value),el('small',note));a.append(b,c);return a}
+function row(root,v,values){const tr=el('tr',''),td=el('td','');td.append(el('strong',v.shipname||v.mmsi),el('small',v.mmsi));tr.append(td);for(const [x,cls,estimated] of values){const t=el('td','',cls?.startsWith('time')?cls:'');t.append(el('span',x,cls==='status'?'status':''));if(estimated&&x!=='—')t.append(el('small','(Estimasi)','estimate-label'));tr.append(t)}root.append(tr)}
+function empty(root,n,txt){let r=el('tr',''),c=el('td',txt,'empty');c.colSpan=n;r.append(c);root.append(r)}
+function fresh(v){return v.live_ais_quality==='FRESH'}
+function render(s){const ops=s.event_engine?.operational_vessels||{},rows=s.vessels||[],q=s.vehicles?.[port.toLowerCase()]||{},valid=v=>s.ais_status==='AVAILABLE'&&fresh(v),dep=Object.entries(ops).filter(([m,v])=>v.port===port&&v.quality==='FRESH').map(([m,v])=>rows.find(r=>String(r.mmsi)===m)||{mmsi:m}),occupied=new Set(dep.map(v=>ops[v.mmsi]?.berth).filter(Boolean)),arr=(s.event_engine?.arrival_board||[]).filter(t=>t.board_port===port&&t.board_kind==='ESTIMATE'),latest=rows.map(v=>v.ais_update_at).filter(x=>Number.isFinite(Date.parse(x))).sort((a,b)=>Date.parse(b)-Date.parse(a))[0],note=q.queue_car==null?'Menunggu data / rekonsiliasi':'Update '+tm(q.last_received);
+$('notice').textContent=s.ais_status==='AVAILABLE'?'':'AIS tidak tersedia atau kedaluwarsa';$('kpis').replaceChildren(kpi('⚓','Kapal koridor',rows.length,arr.length+' menuju terminal'),kpi('⚓','Dermaga terpakai',occupied.size?occupied.size+'/2':dep.length?'? / 2':'0 / 2',dep.length+' kapal di area dermaga'),kpi('▰','Mobil antre',q.queue_car??'—',note),kpi('▱','Motor antre',q.queue_motor??'—',q.queue_motor==null?'Menunggu data / rekonsiliasi':note),kpi('▥','AIS terakhir',tm(latest),'Bengkalis ↔ Pakning'));
+$('berths').replaceChildren();for(const [b,p] of berths.filter(x=>x[1]===port)){const names=dep.filter(v=>ops[v.mmsi]?.berth===b).map(v=>v.shipname||v.mmsi),box=el('div','','berth');box.append(el('span','Dermaga '+b.slice(-1)),el('b',names.length?names.join(', '):'Belum terkonfirmasi'));$('berths').append(box)}
+const boardTime=t=>{const value=tm(t.board_time);return value};
+const displayStatus=t=>t.ais_quality==='STALE'?t.board_status+' · AIS LAMA':t.board_status;
+const boardColor=t=>'time '+t.board_color;
+const vesselFor=t=>{const v=rows.find(v=>String(v.mmsi)===String(t.mmsi));return {mmsi:t.mmsi,shipname:v?.shipname||t.shipname||t.mmsi}};
+$('arrivals').replaceChildren();
+const arrivalBoard=(s.event_engine?.arrival_board||[]).filter(t=>t.board_port===port);
+for(const t of arrivalBoard){const o=ops[t.mmsi]||{};row($('arrivals'),vesselFor(t),[[t.other_port],[boardTime(t),boardColor(t),t.board_kind==='ESTIMATE'],[o.sog!=null?num(o.sog,1)+' kn':'—'],[o.distances?.[port]!=null?num(o.distances[port],2)+' nm':'—'],[displayStatus(t),'status']])}
+if(!arrivalBoard.length)empty($('arrivals'),6,'Belum ada informasi kedatangan pada siklus aktif.');
+$('departures').replaceChildren();
+const board=(s.event_engine?.departure_board||[]).filter(t=>t.board_port===port);
+for(const t of board){const b=t.board_berth;row($('departures'),vesselFor(t),[[t.other_port],[boardTime(t),boardColor(t),t.board_kind==='ESTIMATE'],[b?'Dermaga '+b.slice(-1):'—'],[displayStatus(t),'status']])}
+if(!board.length)empty($('departures'),5,'Belum ada informasi keberangkatan pada siklus aktif.');
+lastRows=rows;lastValid=valid;
+
+drawMarkers(rows,valid);
+}
+// Keep both berths in view; bias the detail camera toward the strait.
+function terminalInsetBounds(terminal){
+ const local=berths.filter(b=>b[1]===terminal);
+ const xs=local.map(b=>b[3]),ys=local.map(b=>b[2]);
+ const isPakning=terminal==='PAKNING';
+ const shore=isPakning ? .00030 : .0004,sea=isPakning ? .00155 : .0023,side=isPakning ? .00065 : .0010;
+ const south=terminal==='BENGKALIS'?sea:shore;
+ const north=terminal==='BENGKALIS'?shore:sea;
+ return [[Math.min(...xs)-side,Math.min(...ys)-south],[Math.max(...xs)+side,Math.max(...ys)+north]];
+}
+function initInset(){
+ const bounds=terminalInsetBounds(port);
+ try{
+ insetMap=new maplibregl.Map({container:$('insetMap'),style:styleUrl,center:[(bounds[0][0]+bounds[1][0])/2,(bounds[0][1]+bounds[1][1])/2],zoom:16,interactive:false,attributionControl:false});
+ insetMap.addControl(new maplibregl.ScaleControl({maxWidth:56,unit:'metric'}),'bottom-left');
+ insetMap.addControl(new maplibregl.AttributionControl({compact:true}),'bottom-right');
+ const fit=()=>{if(insetMap)insetMap.fitBounds(bounds,{padding:{top:24,bottom:17,left:10,right:10},duration:0,maxZoom:17.5})};
+ insetMap.on('load',()=>{fit();drawMarkers(lastRows,lastValid)});
+ insetMap.on('move',()=>arrangeLabels(insetMap,insetMarkers));
+ insetMap.on('resize',fit);
+ }catch(e){$('insetCaption').textContent='Detail dermaga tidak tersedia';console.warn(e)}
+}
+function overlapArea(a,b){return Math.max(0,Math.min(a.right,b.right)-Math.max(a.left,b.left))*Math.max(0,Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top))}
+function labelPosition(anchor,w,h,bounds,used){
+ const clamp=(x,lo,hi)=>Math.max(lo,Math.min(Math.max(lo,hi),x));
+ let best=null;
+ for(const gap of [4,12,24,40,60,84]){
+  const cx=(anchor.left+anchor.right)/2,cy=(anchor.top+anchor.bottom)/2;
+  for(const [x,y] of [[cx-w/2,anchor.top-gap-h],[cx-w/2,anchor.bottom+gap],[anchor.right+gap,cy-h/2],[anchor.left-gap-w,cy-h/2],[anchor.right+gap,anchor.top-gap-h],[anchor.left-gap-w,anchor.top-gap-h],[anchor.right+gap,anchor.bottom+gap],[anchor.left-gap-w,anchor.bottom+gap]]){
+   const left=clamp(x,bounds.left,bounds.right-w),top=clamp(y,bounds.top,bounds.bottom-h);
+   const rect={left,top,right:left+w,bottom:top+h};
+   const score=used.reduce((sum,b)=>sum+overlapArea(rect,b),0);
+   if(!best||score<best.score)best={...rect,score};
+   if(score===0)return best;
+  }
+ }
+ return best;
+}
+function arrangeLabels(target,list){
+ if(!target||!list.length)return;
+ const frame=target.getContainer().getBoundingClientRect(),inset=target===insetMap;
+ const bounds={left:frame.left+3,right:frame.right-3,top:frame.top+(inset?22:3),bottom:frame.bottom-3};
+ const used=list.map(m=>m.getElement().getBoundingClientRect());
+ if(!inset)used.push($('terminalInset').getBoundingClientRect());
+ for(const m of list){
+  const n=m.getElement(),label=n.querySelector('.vessel-label');if(!label)continue;
+  const anchor=n.getBoundingClientRect();
+  label.style.display='block';label.style.top='0';label.style.left='0';label.style.bottom='auto';label.style.right='auto';label.style.transform='none';
+  label.style.maxWidth=Math.max(30,Math.min(inset?160:220,bounds.right-bounds.left))+'px';
+  const w=label.offsetWidth,h=label.offsetHeight;
+  const chosen=labelPosition(anchor,w,h,bounds,used);
+  if(!chosen)continue;
+  label.style.left=(chosen.left-anchor.left)+'px';label.style.top=(chosen.top-anchor.top)+'px';
+  used.push(chosen);
+ }
+}
+function drawOn(target,rows,valid,isInset){
+ if(!target)return [];
+ const list=[];
+ for(const [label,p,lat,lon] of berths){
+ if(isInset&&p!==port)continue;
+ const node=el('div','','berth-marker'+(isInset?' inset-berth':''));
+ if(isInset)node.append(el('span','D'+label.slice(-1),'inset-berth-label'));
+ list.push(new maplibregl.Marker({element:node}).setLngLat([lon,lat]).setPopup(new maplibregl.Popup({offset:12}).setText(label)).addTo(target));
+ }
+ for(const v of rows){
+ const lat=Number(v.latitude),lon=Number(v.longitude);
+ if(!v.latitude||!v.longitude||!Number.isFinite(lat)||!Number.isFinite(lon)||Math.abs(lat)>90||Math.abs(lon)>180)continue;
+ if(isInset&&!target.getBounds().contains([lon,lat]))continue;
+ const node=el('div','','vessel-marker'+(isInset?' inset-vessel':''));
+ const title=(v.shipname||v.mmsi)+(valid(v)?'':' · '+(v.live_ais_quality||'QC'));
+ const label=el('span',title,'vessel-label');
+ const icon=el('div','⛴','shipicon'+(valid(v)?'':' stale'));node.append(label,icon,el('span','','fix-dot'));node.title=title;
+ const popup=new maplibregl.Popup({offset:16}).setText((v.shipname||v.mmsi)+' | SOG '+num(v.sog,1)+' kn | AIS '+tm(v.ais_update_at)+' WIB');
+ list.push(new maplibregl.Marker({element:node,anchor:'center'}).setLngLat([lon,lat]).setPopup(popup).addTo(target));
+ }
+ arrangeLabels(target,list);
+ return list;
+}
+function drawMarkers(rows,valid){
+ if(map){markers.forEach(m=>m.remove());markers=drawOn(map,rows,valid,false)}
+ if(insetMap&&insetMap.loaded()){insetMarkers.forEach(m=>m.remove());insetMarkers=drawOn(insetMap,rows,valid,true)}
+}
+initMap();
+async function poll(){try{const r=await fetch('/api/status',{cache:'no-store'});if(!r.ok)throw Error('HTTP '+r.status);const data=await r.json();if(!Array.isArray(data.vessels))throw Error('Format AIS API tidak valid');render(data)}catch(e){$('notice').textContent='Koneksi API gagal: '+e.message+' — tampilan terakhir mungkin kedaluwarsa.'}finally{setTimeout(poll,5000)}}poll();
+</script></body></html>
