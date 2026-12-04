@@ -43,4 +43,6 @@ Aktifkan penghapusan snapshot lokal setelah CSV dan foto berhasil diarsipkan:
 CCTV_DRIVE_FOLDER_ID=<ID-folder-DATA-KENDARAAN> bash snapshot_yolo/install.sh
 ```
 
-Timer mengambil versi CSV yang tidak berubah selama pengiriman, lalu memeriksa SHA-256 gambar terhadap baris CSV yang telah disinkronkan. Gambar lokal dihapus hanya jika arsip foto Drive pada BENGKALIS/ atau PAKNING/ memiliki nama unik, ukuran, dan MD5 yang cocok. Foto yang belum tersedia atau belum cocok akan dipertahankan dan diperiksa ulang pada menit berikutnya. Arsip Drive tidak dihapus.
+Timer CSV mengambil versi CSV yang tidak berubah selama pengiriman dan menyimpan salinan lokal sebagai bukti unggahan berhasil. Service cleanup terpisah setiap dua menit memeriksa SHA-256 gambar terhadap baris CSV tersebut. Gambar lokal dihapus hanya jika arsip foto Drive pada BENGKALIS/ atau PAKNING/ memiliki nama unik, ukuran, dan MD5 yang cocok. Foto yang belum tersedia atau belum cocok akan dipertahankan dan diperiksa ulang pada menit berikutnya. Arsip Drive tidak dihapus.
+
+Log pembersihan: journalctl -u bima2-snapshot-cleanup.service. Batas waktu listing foto 150 detik; unggahan CSV tetap independen.
