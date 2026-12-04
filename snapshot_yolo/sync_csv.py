@@ -1,9 +1,84 @@
-"""Upload daily snapshot CSVs independently of the inference worker."""
+"""Upload immutable daily CSV versions, then remove fully archived snapshots."""
+import csv
+import hashlib
 import json
 import logging
+import shutil
 import subprocess
 import sys
-from pathlib import Path
+import tempfile
+import time
+from collections import defaultdict
+from pathlib import Path, PurePosixPath
+
+
+def version(stat):
+    return stat.st_dev, stat.st_ino, stat.st_size, stat.st_mtime_ns
+
+
+def remote_images(folder_id, port, parent):
+    remote = "aisdrive:" + port.upper()
+    if parent != ".":
+        remote += "/" + parent
+    result = subprocess.run(
+        ["rclone", "lsjson", remote, "--files-only", "--hash",
+         "--drive-root-folder-id", folder_id, "--retries", "1", "--timeout", "20s"],
+        check=True, capture_output=True, text=True, timeout=30,
+    )
+    by_name = defaultdict(list)
+    for item in json.loads(result.stdout):
+        md5 = next((str(v).lower() for k, v in item.get("Hashes", {}).items() if k.lower() == "md5"), "")
+        by_name[item["Name"]].append((item["Size"], md5))
+    return by_name
+
+
+def cleanup_uploaded(cfg, port, synced_csvs):
+    folder_id = cfg.get("snapshot_drive_folder_id")
+    if not folder_id:
+        return 0
+    root = Path(cfg["sources"][port]).resolve()
+    pending = defaultdict(list)
+    for file in synced_csvs:
+        with file.open(newline="", encoding="utf-8") as stream:
+            for row in csv.DictReader(stream):
+                if row["port"] != port:
+                    continue
+                relative = PurePosixPath(row["snapshot_path"])
+                if relative.is_absolute() or ".." in relative.parts or relative.suffix.lower() not in {".jpg", ".jpeg", ".png"}:
+                    continue
+                path = root.joinpath(*relative.parts)
+                try:
+                    if path.resolve() != path or not path.is_file():
+                        continue
+                    before = path.stat()
+                    if time.time()-before.st_mtime < 10:
+                        continue
+                    data = path.read_bytes()
+                    if hashlib.sha256(data).hexdigest() != row["sha256"] or version(path.stat()) != version(before):
+                        continue
+                    pending[str(relative.parent)].append((path, version(before), hashlib.md5(data).hexdigest()))
+                except OSError:
+                    continue
+    removed = 0
+    for parent, candidates in pending.items():
+        try:
+            archived = remote_images(folder_id, port, parent)
+        except (OSError, ValueError, KeyError, subprocess.SubprocessError) as exc:
+            logging.warning("Snapshot verification pending for %s/%s: %s", port, parent, type(exc).__name__)
+            continue
+        for path, original, md5 in candidates:
+            # A unique remote object must have exactly the same size and checksum.
+            if archived.get(path.name) != [(original[2], md5)]:
+                continue
+            try:
+                if path.resolve() == path and version(path.stat()) == original:
+                    path.unlink()
+                    removed += 1
+            except OSError:
+                continue
+    if removed:
+        logging.info("Removed %s verified local snapshots for %s", removed, port)
+    return removed
 
 
 def sync(cfg):
@@ -13,18 +88,26 @@ def sync(cfg):
     failed = False
     for port in cfg["sources"]:
         source = Path(cfg["output"]) / port
-        if not source.is_dir() or not any(source.glob("*.csv")):
+        files = sorted(source.glob("*.csv"))
+        if not files:
             continue
-        try:
-            subprocess.run(
-                ["rclone", "copy", str(source), remote.rstrip("/") + "/" + port,
-                 "--include", "*.csv", "--transfers", "1", "--checkers", "1",
-                 "--retries", "1", "--timeout", "30s", "-v"],
-                check=True, timeout=55,
-            )
-        except (OSError, subprocess.SubprocessError) as exc:
-            logging.error("CSV sync failed for %s: %s; retry next minute", port, type(exc).__name__)
-            failed = True
+        # The worker replaces CSV atomically. Upload a fixed version so cleanup can
+        # rely on the exact rows sent to Drive even while new images arrive.
+        with tempfile.TemporaryDirectory(prefix="snapshot-csv-") as directory:
+            staged = Path(directory)
+            try:
+                for file in files:
+                    shutil.copy2(file, staged / file.name)
+                subprocess.run(
+                    ["rclone", "copy", str(staged), remote.rstrip("/") + "/" + port,
+                     "--include", "*.csv", "--checksum", "--transfers", "1", "--checkers", "1",
+                     "--retries", "1", "--timeout", "30s", "-v"],
+                    check=True, timeout=55,
+                )
+                cleanup_uploaded(cfg, port, sorted(staged.glob("*.csv")))
+            except (OSError, ValueError, KeyError, subprocess.SubprocessError) as exc:
+                logging.error("CSV sync/cleanup failed for %s: %s; retry next minute", port, type(exc).__name__)
+                failed = True
     return int(failed)
 
 
