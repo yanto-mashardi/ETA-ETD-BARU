@@ -102,7 +102,7 @@ def sync(cfg):
                     ["rclone", "copy", str(staged), remote.rstrip("/") + "/" + port,
                      "--include", "*.csv", "--checksum", "--transfers", "1", "--checkers", "1",
                      "--retries", "1", "--timeout", "30s", "-v"],
-                    check=True, timeout=55,
+                    check=True, timeout=90,
                 )
                 cleanup_uploaded(cfg, port, sorted(staged.glob("*.csv")))
             except (OSError, ValueError, KeyError, subprocess.SubprocessError) as exc:
