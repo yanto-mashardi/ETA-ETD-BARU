@@ -6,7 +6,6 @@ import json
 import logging
 import os
 import sqlite3
-import subprocess
 import sys
 import tempfile
 import time
@@ -163,17 +162,8 @@ def main():
         db.execute("CREATE TABLE IF NOT EXISTS files(port TEXT,path TEXT,size INTEGER,mtime INTEGER,PRIMARY KEY(port,path))")
         for port, day in db.execute("SELECT DISTINCT port,day FROM observations").fetchall():
             publish(db, output, port, day)
-        next_upload = 0
         while True:
             scan(db, cfg, detector)
-            if cfg.get("drive_remote") and time.monotonic() >= next_upload:
-                next_upload = time.monotonic() + cfg["upload_seconds"]
-                try:
-                    subprocess.run(["rclone", "copy", str(output), cfg["drive_remote"],
-                                    "--include", "*/*.csv", "--transfers", "1", "--checkers", "1",
-                                    "--retries", "1", "--timeout", "30s"], check=True, timeout=90)
-                except (OSError, subprocess.SubprocessError):
-                    logging.warning("CSV Drive sync failed; local CSV retained")
             time.sleep(cfg["poll_seconds"])
 
 
