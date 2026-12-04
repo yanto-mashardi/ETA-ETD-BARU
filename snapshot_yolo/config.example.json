@@ -1,0 +1,14 @@
+{
+  "model": "/opt/BIMA2_SNAPSHOT_YOLO/model/yolo11n.onnx",
+  "sources": {
+    "bengkalis": "/srv/cctv/bengkalis/incoming",
+    "pakning": "/srv/cctv/pakning/incoming"
+  },
+  "output": "/var/lib/bima2-snapshot-yolo",
+  "confidence": 0.25,
+  "iou": 0.45,
+  "stable_seconds": 3,
+  "poll_seconds": 2,
+  "upload_seconds": 60,
+  "drive_remote": "aisdrive:CCTV_YOLO/SNAPSHOT_AUDIT/VPS"
+}
