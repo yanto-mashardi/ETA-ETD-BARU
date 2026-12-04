@@ -1,0 +1,55 @@
+#!/usr/bin/env bash
+set -euo pipefail
+[[ $(id -u) == 0 ]]
+SOURCE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+ROOT=/opt/BIMA2_SNAPSHOT_YOLO
+MODEL="${1:?Provide path to trusted yolo11n.onnx}"
+test -s "$MODEL"
+install -d "$ROOT/model" /var/lib/bima2-snapshot-yolo
+install -m 644 "$SOURCE/worker.py" "$ROOT/worker.py"
+install -m 644 "$SOURCE/requirements.txt" "$ROOT/requirements.txt"
+if [[ ! -e "$ROOT/config.json" ]]; then
+    install -m 640 "$SOURCE/config.example.json" "$ROOT/config.json"
+fi
+if [[ "$(realpath "$MODEL")" != "$ROOT/model/yolo11n.onnx" ]]; then
+    install -m 644 "$MODEL" "$ROOT/model/yolo11n.onnx"
+fi
+python3 -m venv "$ROOT/venv"
+"$ROOT/venv/bin/pip" install --only-binary=:all: -r "$ROOT/requirements.txt"
+"$ROOT/venv/bin/python" - "$ROOT" <<'PYCODE'
+import sys
+from pathlib import Path
+sys.path.insert(0, sys.argv[1])
+from worker import Detector
+import numpy as np
+from PIL import Image
+import io
+d = Detector(Path(sys.argv[1]) / "model/yolo11n.onnx", .25, .45)
+b=io.BytesIO()
+Image.new("RGB",(640,640)).save(b,format="PNG")
+print("Synthetic inference:", d.counts(b.getvalue()))
+PYCODE
+cat > /etc/systemd/system/bima2-snapshot-yolo.service <<'UNIT'
+[Unit]
+Description=BIMA2 CCTV snapshot YOLO11n CSV inference
+After=network-online.target cctv-drive.service
+[Service]
+Type=simple
+ExecStart=/opt/BIMA2_SNAPSHOT_YOLO/venv/bin/python /opt/BIMA2_SNAPSHOT_YOLO/worker.py /opt/BIMA2_SNAPSHOT_YOLO/config.json
+Restart=on-failure
+RestartSec=5
+Nice=10
+CPUQuota=65%
+MemoryMax=650M
+Environment=OMP_NUM_THREADS=1
+Environment=OPENBLAS_NUM_THREADS=1
+NoNewPrivileges=true
+PrivateTmp=true
+UMask=0077
+[Install]
+WantedBy=multi-user.target
+UNIT
+systemctl daemon-reload
+systemctl enable bima2-snapshot-yolo.service
+systemctl restart bima2-snapshot-yolo.service
+systemctl is-active bima2-snapshot-yolo.service
