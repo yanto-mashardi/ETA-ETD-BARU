@@ -1,0 +1,36 @@
+{
+  "release_id": "release_20261125_170704",
+  "python_version": "3.12.3",
+  "dependencies": {
+    "joblib": "1.6.0",
+    "numpy": "2.5.5",
+    "pandas": "3.1.1",
+    "scikit-learn": "1.9.1",
+    "scipy": "1.18.1",
+    "threadpoolctl": "3.8.0",
+    "catboost": "1.2.10"
+  },
+  "models": {
+    "eta": {
+      "sha256": "0b4d7a3c7bcd03959c11651960c5db4bd7b814c434d02d2c42c0e1816619c6db",
+      "algorithm": "catboost",
+      "training_python": "3.12.10",
+      "training_sklearn": "1.9.1"
+    },
+    "vtt_early": {
+      "sha256": "1d405fb73e66cf400f985cca97e139f88943ddf9465410a2e12503a23a0ae278",
+      "algorithm": "hist_gradient_boosting",
+      "training_python": "3.12.10",
+      "training_sklearn": "1.9.1"
+    },
+    "vtt_conventional": {
+      "sha256": "8b50a250c253786d7cf5f54604426f0a3f2c173c5879c89839b28c4791f37096",
+      "algorithm": "extratrees",
+      "training_python": "3.12.10",
+      "training_sklearn": "1.9.1"
+    }
+  },
+  "history_sha256": "4d48ad593f234fe9b60f1cd595aba08dc2cd7bcdf3dd2b6f1dfcf6788a503622",
+  "selection_sha256": "4e98050a69674a30746a1405216844ba6ebe66b537dd52ad8589012817bcf484",
+  "fixture_sha256": "7efd0c4474b0ebbd2bfd1b6168353c5913d209b61378aa39ed5939036caf429f"
+}
