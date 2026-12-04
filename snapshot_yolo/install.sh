@@ -12,6 +12,25 @@ install -m 644 "$SOURCE/requirements.txt" "$ROOT/requirements.txt"
 if [[ ! -e "$ROOT/config.json" ]]; then
     install -m 640 "$SOURCE/config.example.json" "$ROOT/config.json"
 fi
+# Configure the existing snapshot archive root locally; no credentials in Git.
+if [[ -n "${CCTV_DRIVE_FOLDER_ID:-}" ]]; then
+    python3 - "$ROOT/config.json" <<'PYCODE'
+import json, os, re, sys, tempfile
+from pathlib import Path
+path = Path(sys.argv[1])
+folder_id = os.environ["CCTV_DRIVE_FOLDER_ID"]
+if not re.fullmatch(r"[A-Za-z0-9_-]+", folder_id):
+    raise ValueError("Invalid Google Drive folder ID")
+cfg = json.loads(path.read_text())
+cfg["snapshot_drive_folder_id"] = folder_id
+fd, tmp = tempfile.mkstemp(dir=path.parent)
+with os.fdopen(fd, "w") as f:
+    json.dump(cfg, f, indent=2)
+    f.write("\n")
+os.chmod(tmp, 0o640)
+os.replace(tmp, path)
+PYCODE
+fi
 if [[ "$(realpath "$MODEL")" != "$ROOT/model/yolo11n.onnx" ]]; then
     install -m 644 "$MODEL" "$ROOT/model/yolo11n.onnx"
 fi
