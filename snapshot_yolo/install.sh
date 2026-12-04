@@ -76,7 +76,7 @@ After=network-online.target
 [Service]
 Type=oneshot
 ExecStart=/usr/bin/python3 /opt/BIMA2_SNAPSHOT_YOLO/sync_csv.py /opt/BIMA2_SNAPSHOT_YOLO/config.json
-TimeoutStartSec=120
+TimeoutStartSec=240
 Nice=10
 NoNewPrivileges=true
 PrivateTmp=true
