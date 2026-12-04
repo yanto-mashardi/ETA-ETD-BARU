@@ -3,10 +3,11 @@ set -euo pipefail
 [[ $(id -u) == 0 ]]
 SOURCE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT=/opt/BIMA2_SNAPSHOT_YOLO
-MODEL="${1:?Provide path to trusted yolo11n.onnx}"
+MODEL="${1:-$ROOT/model/yolo11n.onnx}"
 test -s "$MODEL"
 install -d "$ROOT/model" /var/lib/bima2-snapshot-yolo
 install -m 644 "$SOURCE/worker.py" "$ROOT/worker.py"
+install -m 644 "$SOURCE/sync_csv.py" "$ROOT/sync_csv.py"
 install -m 644 "$SOURCE/requirements.txt" "$ROOT/requirements.txt"
 if [[ ! -e "$ROOT/config.json" ]]; then
     install -m 640 "$SOURCE/config.example.json" "$ROOT/config.json"
@@ -49,7 +50,32 @@ UMask=0077
 [Install]
 WantedBy=multi-user.target
 UNIT
+cat > /etc/systemd/system/bima2-snapshot-csv-sync.service <<'UNIT'
+[Unit]
+Description=Upload daily YOLO snapshot CSVs to Google Drive
+After=network-online.target
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 /opt/BIMA2_SNAPSHOT_YOLO/sync_csv.py /opt/BIMA2_SNAPSHOT_YOLO/config.json
+TimeoutStartSec=120
+Nice=10
+NoNewPrivileges=true
+PrivateTmp=true
+UMask=0077
+UNIT
+cat > /etc/systemd/system/bima2-snapshot-csv-sync.timer <<'UNIT'
+[Unit]
+Description=Sync YOLO snapshot CSVs to Google Drive each minute
+[Timer]
+OnCalendar=*-*-* *:*:00
+AccuracySec=1s
+[Install]
+WantedBy=timers.target
+UNIT
 systemctl daemon-reload
 systemctl enable bima2-snapshot-yolo.service
 systemctl restart bima2-snapshot-yolo.service
 systemctl is-active bima2-snapshot-yolo.service
+systemctl enable --now bima2-snapshot-csv-sync.timer
+systemctl start --no-block bima2-snapshot-csv-sync.service
+systemctl is-active bima2-snapshot-csv-sync.timer
