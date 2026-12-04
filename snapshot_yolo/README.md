@@ -34,3 +34,13 @@ python snapshot_yolo/audit_local.py --vps-csv bengkalis.csv --images "G:\\My Dri
 Folder gambar harus berisi BENGKALIS/ dan PAKNING/ dengan nama/path yang sama seperti foto SFTP. SHA-256 menjamin pasangan file. DIFFERENCE perlu evaluasi manual untuk ground truth; MATCH menyatakan kesepakatan kedua inferensi. WAITING_IMAGE dan HASH_MISMATCH dikeluarkan dari evaluasi. 
 
 Upgrade installer yang sudah berjalan: git pull --ff-only; bash snapshot_yolo/install.sh (model ONNX yang ada dipakai kembali).
+
+## Retensi snapshot VPS
+
+Aktifkan penghapusan snapshot lokal setelah CSV dan foto berhasil diarsipkan:
+
+```bash
+CCTV_DRIVE_FOLDER_ID=<ID-folder-DATA-KENDARAAN> bash snapshot_yolo/install.sh
+```
+
+Timer mengambil versi CSV yang tidak berubah selama pengiriman, lalu memeriksa SHA-256 gambar terhadap baris CSV yang telah disinkronkan. Gambar lokal dihapus hanya jika arsip foto Drive pada BENGKALIS/ atau PAKNING/ memiliki nama unik, ukuran, dan MD5 yang cocok. Foto yang belum tersedia atau belum cocok akan dipertahankan dan diperiksa ulang pada menit berikutnya. Arsip Drive tidak dihapus.
