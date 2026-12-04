@@ -9,6 +9,5 @@
   "iou": 0.45,
   "stable_seconds": 3,
   "poll_seconds": 2,
-  "upload_seconds": 60,
   "drive_remote": "aisdrive:CCTV_YOLO/SNAPSHOT_AUDIT/VPS"
 }
