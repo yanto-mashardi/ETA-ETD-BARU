@@ -59,6 +59,10 @@ class SnapshotRetention(unittest.TestCase):
         with patch("sync_csv.subprocess.run", side_effect=subprocess.CalledProcessError(1, "rclone")):
             self.assertEqual(sync_csv.sync(self.cfg), 1)
         self.assertTrue(path.exists())
+        proof = (len(self.data), hashlib.md5(self.data).hexdigest())
+        with patch("sync_csv.remote_images", return_value={path.name: [proof]}):
+            self.assertEqual(sync_csv.cleanup(self.cfg), 0)
+        self.assertTrue(path.exists())
 
     def test_successful_sync_uses_staged_csv(self):
         path = self.photo("valid.jpg")
@@ -71,6 +75,9 @@ class SnapshotRetention(unittest.TestCase):
             self.assertIn("--checksum", command)
         with patch("sync_csv.subprocess.run", side_effect=upload), patch("sync_csv.remote_images", return_value={path.name: [proof]}):
             self.assertEqual(sync_csv.sync(self.cfg), 0)
+        self.assertTrue(path.exists())
+        with patch("sync_csv.remote_images", return_value={path.name: [proof]}):
+            self.assertEqual(sync_csv.cleanup(self.cfg), 0)
         self.assertFalse(path.exists())
         self.assertTrue(self.csv_file.exists())
 
