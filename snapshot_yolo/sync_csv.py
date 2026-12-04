@@ -3,6 +3,7 @@ import csv
 import hashlib
 import json
 import logging
+import os
 import shutil
 import subprocess
 import sys
@@ -22,8 +23,8 @@ def remote_images(folder_id, port, parent):
         remote += "/" + parent
     result = subprocess.run(
         ["rclone", "lsjson", remote, "--files-only", "--hash",
-         "--drive-root-folder-id", folder_id, "--retries", "1", "--timeout", "20s"],
-        check=True, capture_output=True, text=True, timeout=30,
+         "--drive-root-folder-id", folder_id, "--retries", "1", "--timeout", "60s"],
+        check=True, capture_output=True, text=True, timeout=150,
     )
     by_name = defaultdict(list)
     for item in json.loads(result.stdout):
@@ -81,6 +82,36 @@ def cleanup_uploaded(cfg, port, synced_csvs):
     return removed
 
 
+def receipt_folder(cfg, port):
+    return Path(cfg["output"]) / "synced_csv" / port
+
+
+def store_verified_csv(cfg, port, staged):
+    folder = receipt_folder(cfg, port)
+    folder.mkdir(parents=True, exist_ok=True)
+    for file in staged.glob("*.csv"):
+        fd, temporary = tempfile.mkstemp(dir=folder, prefix=".csv-")
+        try:
+            with os.fdopen(fd, "wb") as dest, file.open("rb") as source:
+                shutil.copyfileobj(source, dest)
+                dest.flush()
+                os.fsync(dest.fileno())
+            os.replace(temporary, folder / file.name)
+        finally:
+            if os.path.exists(temporary):
+                os.unlink(temporary)
+
+
+def cleanup(cfg):
+    if not cfg.get("snapshot_drive_folder_id"):
+        return 0
+    total = 0
+    for port in cfg["sources"]:
+        total += cleanup_uploaded(cfg, port, sorted(receipt_folder(cfg, port).glob("*.csv")))
+    logging.info("Verified snapshot cleanup completed: %s removed", total)
+    return 0
+
+
 def sync(cfg):
     remote = cfg.get("drive_remote")
     if not remote:
@@ -104,7 +135,7 @@ def sync(cfg):
                      "--retries", "1", "--timeout", "30s", "-v"],
                     check=True, timeout=90,
                 )
-                cleanup_uploaded(cfg, port, sorted(staged.glob("*.csv")))
+                store_verified_csv(cfg, port, staged)
             except (OSError, ValueError, KeyError, subprocess.SubprocessError) as exc:
                 logging.error("CSV sync/cleanup failed for %s: %s; retry next minute", port, type(exc).__name__)
                 failed = True
@@ -113,4 +144,5 @@ def sync(cfg):
 
 if __name__ == "__main__":
     logging.basicConfig(level=logging.INFO)
-    sys.exit(sync(json.loads(Path(sys.argv[1]).read_text())))
+    cfg = json.loads(Path(sys.argv[1]).read_text())
+    sys.exit(cleanup(cfg) if "--cleanup-only" in sys.argv[2:] else sync(cfg))
