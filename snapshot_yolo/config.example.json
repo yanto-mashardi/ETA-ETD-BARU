@@ -9,5 +9,6 @@
   "iou": 0.45,
   "stable_seconds": 3,
   "poll_seconds": 2,
-  "drive_remote": "aisdrive:CCTV_YOLO/SNAPSHOT_AUDIT/VPS"
+  "drive_remote": "aisdrive:CCTV_YOLO/SNAPSHOT_AUDIT/VPS",
+  "snapshot_drive_folder_id": ""
 }
