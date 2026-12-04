@@ -18,6 +18,17 @@ def dt(s):
     t=datetime.fromisoformat(str(s).replace("Z","+00:00"))
     if t.tzinfo is None: raise ValueError("AIS timestamp must include UTC offset")
     return t.astimezone(timezone.utc)
+def same_wib_day(timestamp,now):
+    """Only observations belonging to the current Asia/Jakarta calendar day."""
+    try:
+        wib=ZoneInfo("Asia/Jakarta")
+        return dt(timestamp).astimezone(wib).date()==now.astimezone(wib).date()
+    except (ValueError,TypeError,OverflowError):
+        return False
+
+def observation_is_today(observation,now):
+    return bool(observation and same_wib_day(observation.get("source_fix_utc") or observation.get("ts"),now))
+
 def minutes(a,b): return (dt(b)-dt(a)).total_seconds()/60
 def nm(lat,lon,x,y):
     a,b,c,d=map(math.radians,(lat,lon,x,y))
