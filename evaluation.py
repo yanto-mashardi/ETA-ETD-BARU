@@ -179,13 +179,15 @@ def operational_boards(rows,active,states):
         return (r["board_port"],r["board_kind"]=="REAL",dt(r["board_time"]).timestamp() if r["board_time"] else float("inf"),str(r["mmsi"]))
     return {"arrivals":sorted(arrivals,key=sort_key),"departures":sorted(departures,key=sort_key)}
 
-from events import classify,dt,nm,PORTS
+from events import classify,dt,nm,PORTS,same_wib_day,observation_is_today
 
 def publish(ais_rows,ais_status,now,journal,active,states,classified=None):
+    states={m:s for m,s in states.items() if observation_is_today(s.get("last_observation"),now)}
+    active={m:r for m,r in active.items() if m in states}
     effective={m:dict(s,status=s.get("last_status",s.get("status"))) if s.get("status")=="STALE" else s for m,s in states.items()}
     base=operational_boards(journal,active,effective)
     result={"arrivals":[],"departures":[],"vessels":{},"issues":[]}
-    observed={str(r.get("mmsi","")).strip():r for r in ais_rows if str(r.get("mmsi","")).strip()}
+    observed={str(r.get("mmsi","")).strip():r for r in ais_rows if str(r.get("mmsi","")).strip() and (r.get("live_ais_quality")=="INVALID_TIMESTAMP" or same_wib_day(r.get("ais_update_at"),now))}
     for m in sorted(set(observed)|set(states)):
         s=effective.get(m,{})
         raw=observed.get(m,{"mmsi":m,"shipname":s.get("shipname") or m})
@@ -199,13 +201,13 @@ def publish(ais_rows,ais_status,now,journal,active,states,classified=None):
         if stale:
             # Use the last accepted observation; never classify stale data as a new event.
             p=s.get("last_observation")
-            if not p:continue
+            if not observation_is_today(p,now):continue
             v["quality"]="STALE"
             issue("AIS_LAST_KNOWN")
         else:
             if classified is not None:
                 p=classified.get(m)
-                if not p:continue
+                if not observation_is_today(p,now):continue
             else:
                 try:p=classify(raw,now)
                 except (ValueError,KeyError,TypeError,OverflowError):continue
