@@ -91,6 +91,28 @@ AccuracySec=1s
 [Install]
 WantedBy=timers.target
 UNIT
+cat > /etc/systemd/system/bima2-snapshot-cleanup.service <<'UNIT'
+[Unit]
+Description=Remove verified archived CCTV snapshots
+After=network-online.target
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 /opt/BIMA2_SNAPSHOT_YOLO/sync_csv.py /opt/BIMA2_SNAPSHOT_YOLO/config.json --cleanup-only
+TimeoutStartSec=600
+Nice=10
+NoNewPrivileges=true
+PrivateTmp=true
+UMask=0077
+UNIT
+cat > /etc/systemd/system/bima2-snapshot-cleanup.timer <<'UNIT'
+[Unit]
+Description=Verify and remove archived CCTV snapshots
+[Timer]
+OnCalendar=*-*-* *:0/2:20
+AccuracySec=1s
+[Install]
+WantedBy=timers.target
+UNIT
 systemctl daemon-reload
 systemctl enable bima2-snapshot-yolo.service
 systemctl restart bima2-snapshot-yolo.service
@@ -98,3 +120,5 @@ systemctl is-active bima2-snapshot-yolo.service
 systemctl enable --now bima2-snapshot-csv-sync.timer
 systemctl start --no-block bima2-snapshot-csv-sync.service
 systemctl is-active bima2-snapshot-csv-sync.timer
+systemctl enable --now bima2-snapshot-cleanup.timer
+systemctl is-active bima2-snapshot-cleanup.timer
