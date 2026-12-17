@@ -2,7 +2,7 @@
 import os,json,hmac,re,time,tempfile,threading,logging
 from pathlib import Path
 from datetime import datetime,timezone
-from urllib.request import Request,urlopen
+from urllib.request import Request as RelayRequest,urlopen
 from urllib.parse import urlencode,quote
 from urllib.error import HTTPError,URLError
 from fastapi import APIRouter,HTTPException,Response,Request
@@ -17,7 +17,7 @@ HOST="192.236.226.247"
 LOCK=threading.RLock()
 def relay(path,method="GET"):
     try:
-        with urlopen(Request("http://127.0.0.1:9997"+path,method=method),timeout=3) as r:
+        with urlopen(RelayRequest("http://127.0.0.1:9997"+path,method=method),timeout=3) as r:
             raw=r.read();return json.loads(raw) if raw else {}
     except HTTPError as e:
         if e.code==404:return None

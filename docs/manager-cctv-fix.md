@@ -1,0 +1,4 @@
+# Manager CCTV regression hotfix
+Production reported GET /api/inspection/cctv HTTP 500: TypeError Request.__init__ got an unexpected keyword argument 'method'. FastAPI Request shadowed urllib.request.Request during the password migration. The outbound relay wrapper now uses RelayRequest, and authenticated regression tests exercise actual wrapper construction, GET/POST, missing stream and relay failures. Notices identify CCTV, AIS, YOLO or RTSP Reader.
+
+For an existing password-authenticated deployment with the storage drop-in applied, use scripts/deploy_manager_cctv_fix.sh --check <verified-green-main-SHA> followed by scripts/deploy_manager_cctv_fix.sh <verified-green-main-SHA>. It installs only the two Manager files; verifies actual service write permissions and read-only relay access; rolls code back from Git if a smoke test fails. No local code backup, password reset, relay restart or data changes. Browser verification remains necessary after deployment.
