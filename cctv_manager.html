@@ -84,7 +84,7 @@ async function loadReaders(){
  if(account.username==='campus_validation')box.append(button('Putus sesi validation',async()=>{const g=epoch;if(!await ask('Putus semua sesi validation? Pengguna dengan password valid dapat tersambung kembali.','Konfirmasi pemutusan','Putus sesi')||g!==epoch)return;try{const x=await api('/readers/validation/disconnect',null,'POST');msg('Sesi validation diputus: '+x.disconnected)}catch(e){msg(e.message)}}));
  root.append(box);
  }
- }catch(e){if(e.message!=='Sesi telah berakhir')msg('Reader: '+e.message)}
+ }catch(e){pollFailure('readers',e)}
 }
 const ya=(path='',body,method)=>api(path,body,method,'/api/inspection/yolo');
 async function refreshYolo(){if(!signedIn)return;const g=epoch;try{const d=await ya();pollErrors.delete('yolo');for(const a of d.publishers){const s=el('yoloStatus_'+a.port);if(s)s.textContent=a.status+' | '+(a.device||'—')+' | JSON terakhir: '+(a.last_received||'—')+' | Cutover: '+(a.cutoff||'—')+' | Counter resmi mobil '+a.official_car+' / motor '+a.official_motor+' | Counter sumber '+(a.raw_car??'—')+' / '+(a.raw_motor??'—')}}catch(e){if(g===epoch)pollFailure('yolo',e)}}

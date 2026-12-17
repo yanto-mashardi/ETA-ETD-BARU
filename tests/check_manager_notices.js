@@ -1,0 +1,13 @@
+const fs=require('node:fs'),assert=require('node:assert/strict'),vm=require('node:vm');
+const html=fs.readFileSync('cctv_manager.html','utf8');
+const names=html.match(/const moduleNames=\{[^\n]+\};/)[0];
+const handler=html.match(/function pollFailure\(key,e\)\{[^\n]+\}/)[0];
+const messages=[];
+const ctx=vm.createContext({pollErrors:new Map(),msg:(message,title)=>messages.push({message,title})});
+vm.runInContext(names+'\n'+handler,ctx);
+for(const key of ['cctv','ais','yolo','readers'])vm.runInContext("pollFailure("+JSON.stringify(key)+",{message:'HTTP 500'})",ctx);
+assert.deepEqual(messages.map(m=>m.title),['Gangguan koneksi CCTV','Gangguan koneksi AIS','Gangguan koneksi YOLO','Gangguan koneksi RTSP Reader']);
+assert.equal(new Set(messages.map(m=>m.message)).size,4);
+vm.runInContext("pollFailure('cctv',{message:'HTTP 500'});pollFailure('ais',{message:'Sesi telah berakhir'})",ctx);
+assert.equal(messages.length,4);
+console.log('Manager module notices and duplicate suppression passed');

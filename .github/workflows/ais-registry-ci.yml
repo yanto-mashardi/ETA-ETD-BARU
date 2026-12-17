@@ -61,6 +61,8 @@ jobs:
           with sqlite3.connect(sys.argv[1]) as db:
               assert db.execute('SELECT password_hash FROM credential').fetchone()==('fixture',)
           PY
+      - name: Manager module error notices
+        run: node tests/check_manager_notices.js
       - name: Dashboard JavaScript syntax
         run: |
           python - <<'PY'
