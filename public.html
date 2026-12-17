@@ -64,10 +64,88 @@ tbody tr:nth-child(odd){background:#eaf7ff}.status{background:#cfeaff;color:#084
 .inset-vessel{width:28px;height:28px}.inset-vessel .shipicon{width:28px;height:28px;font-size:17px;border-width:1px}.inset-vessel .vessel-label{font-size:11px;padding:2px 3px;bottom:32px;max-width:160px}
 .inset-berth{width:8px;height:8px;border-width:1px}.inset-berth-label{position:absolute;left:50%;top:10px;transform:translateX(-50%);white-space:nowrap;background:#ffffffec;padding:1px 3px;font-size:9px;border-radius:2px;color:#24536c;pointer-events:none}
 @media(max-width:650px){#terminalInset{width:46%;height:42%}}
-</style></head><body><nav><b>Bengkalis–Pakning Ferry</b><a href="/bengkalis">Bengkalis</a><a href="/pakning">Pakning</a><a href="/inspection">Inspection</a><button id="fullscreen" type="button" aria-label="Layar penuh">Layar penuh</button></nav><main><div class="eyebrow">Ferry Information Board</div><h1 id="title"></h1><p class="sub" id="intro"></p><div id="notice" class="warn">Menunggu data AIS...</div><div class="layout"><aside class="kpis" id="kpis"></aside><section class="card mapcard"><div class="head"><div><b>Peta Kapal Realtime</b><small id="mapStatus">Memuat CARTO Voyager</small></div></div><div class="maparea"><div id="map">Memuat peta...</div><div id="terminalInset" aria-label="Peta detail terminal"><div id="insetMap"></div><div id="insetCaption" class="inset-caption"></div></div></div><div class="berths" id="berths"></div></section><div class="boards"><section class="card"><div class="head"><div><b id="arrivalTitle"></b><small>Kapal menuju terminal atau sudah tiba</small></div></div><div class="scroll"><table><thead><tr><th>Kapal</th><th>Dari</th><th>ETA</th><th>Kecepatan</th><th>Jarak</th><th>Status kedatangan</th></tr></thead><tbody id="arrivals"></tbody></table></div></section><section class="card"><div class="head"><div><b id="departureTitle"></b><small>Estimasi dan keberangkatan aktual pada siklus aktif</small></div></div><div class="scroll"><table><thead><tr><th>Kapal</th><th>Tujuan</th><th>ETD</th><th>Dermaga</th><th>Status</th></tr></thead><tbody id="departures"></tbody></table></div></section><div class="foot">Jam ETA/ETD: biru = estimasi awal; hijau = estimasi saat sandar; hitam = aktual tidak terlambat; merah = aktual terlambat; abu-abu = tanpa pembanding. (Estimasi) = waktu prediksi.</div></div></div></main><script>
+/* Keep desktop schedule cells inside their panel, even with long ship names. */
+@media(min-width:901px){
+ .boards>.card,.boards .scroll{min-width:0;max-width:100%}
+ .boards table{table-layout:fixed;width:100%}
+ .boards th,.boards td{min-width:0;overflow-wrap:anywhere;word-break:normal}
+ .boards td strong,.boards td small,.boards .status{max-width:100%;overflow-wrap:anywhere;white-space:normal}
+ .boards .status{display:inline-block}
+ .boards table[aria-label="Jadwal kedatangan"] th:nth-child(1){width:25%}
+ .boards table[aria-label="Jadwal kedatangan"] th:nth-child(2){width:12%}
+ .boards table[aria-label="Jadwal kedatangan"] th:nth-child(3){width:17%}
+ .boards table[aria-label="Jadwal kedatangan"] th:nth-child(4){width:13%}
+ .boards table[aria-label="Jadwal kedatangan"] th:nth-child(5){width:12%}
+ .boards table[aria-label="Jadwal kedatangan"] th:nth-child(6){width:21%}
+ .boards table[aria-label="Jadwal keberangkatan"] th:nth-child(1){width:29%}
+ .boards table[aria-label="Jadwal keberangkatan"] th:nth-child(2){width:15%}
+ .boards table[aria-label="Jadwal keberangkatan"] th:nth-child(3){width:18%}
+ .boards table[aria-label="Jadwal keberangkatan"] th:nth-child(4){width:16%}
+ .boards table[aria-label="Jadwal keberangkatan"] th:nth-child(5){width:22%}
+}
+@media(min-width:1101px) and (max-width:1500px){
+ .boards .head b{font-size:21px}.boards .head small{font-size:14px}
+ .boards th{font-size:12px;padding:8px 5px}
+ .boards td{font-size:14px;padding:9px 5px}
+ .boards td strong{font-size:16px}.boards td small{font-size:12px}
+ .boards td.time{font-size:clamp(20px,1.7vw,25px)}
+ .boards td.time .estimate-label{font-size:11px}
+ .boards .status{font-size:12px;padding:5px}
+ .boards .foot{font-size:12px}
+}
+/* Mobile public board: map and schedules first. */
+.mobile-only{display:none}
+@media(max-width:900px){
+ html,body{width:100%;min-width:0;height:auto;overflow-x:clip}
+ nav{height:auto;min-height:54px;padding:9px 12px;flex-wrap:wrap;gap:6px;position:relative;z-index:5}
+ nav b{flex:1 0 100%;font-size:15px;margin:0 0 3px}
+ nav>a{padding:9px 10px;font-size:14px;min-height:44px;display:flex;align-items:center}
+ nav .desktop-only{display:none}nav .mobile-only{display:block;margin-left:auto;position:relative}
+ .mobile-nav summary{cursor:pointer;list-style:none;min-height:44px;padding:10px 12px;border:1px solid #ffffff65;border-radius:8px;font-weight:700}
+ .mobile-nav summary::-webkit-details-marker{display:none}
+ .mobile-nav-menu{position:absolute;right:0;top:calc(100% + 4px);background:#0a527f;width:170px;padding:5px;border-radius:8px;box-shadow:0 4px 18px #123b4f44}
+ .mobile-nav-menu a,.mobile-nav-menu button{display:block;width:100%;text-align:left;padding:10px;min-height:44px}
+ main{width:auto;max-width:720px;margin:10px auto;padding:0 10px 18px}
+ h1{font-size:22px;line-height:1.25;margin:0 0 8px}.sub{display:none}.warn{font-size:12px;overflow-wrap:anywhere}.warn:empty{display:none}
+ .layout{display:flex;flex-direction:column;min-height:0;gap:10px}.layout>*{min-width:0;max-width:100%}
+ .mapcard{order:0}.boards{order:1;display:flex;flex-direction:column;gap:10px}
+ #moreInfo{order:2;display:block;min-height:44px;font:700 14px system-ui;background:#e7f5ff;color:#075779;border:1px solid #8dc8e8;border-radius:9px;padding:10px;cursor:pointer}
+ .kpis{order:3;min-height:0;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:auto;gap:8px}
+ .kpi{min-width:0;padding:9px;gap:7px}.kpi>div:last-child{min-width:0;overflow-wrap:anywhere}.kpi label,.kpi small{font-size:11px}.kpi strong{font-size:23px}
+ .layout:not(.show-info) .kpis,.layout:not(.show-info) .berths,.layout:not(.show-info) .foot{display:none}
+ .mapcard .head{align-items:center;gap:8px;flex-wrap:wrap;padding:10px 12px}.mapcard .head>div{min-width:0;flex:1}.mapcard .head b{font-size:17px}.mapcard .head small{font-size:11px;overflow-wrap:anywhere}
+ #insetToggle{display:block;font:600 12px system-ui;color:#075779;background:#eaf7ff;border:1px solid #9acde9;border-radius:7px;min-height:44px;padding:6px 8px;cursor:pointer}
+ .maparea{display:flex;flex-direction:column;min-height:0;flex:none}
+ #map{position:relative;inset:auto;width:100%;height:clamp(260px,39dvh,380px);min-height:260px}
+ #terminalInset{display:none;position:relative;left:auto;bottom:auto;width:auto;height:210px;min-height:0;max-width:none;max-height:none;margin:6px;border-width:1px}
+ .mapcard.inset-open #terminalInset{display:block}.maphint{display:block;margin:0;padding:6px 10px;color:#526e80;font-size:11px}
+ .berths{grid-template-columns:minmax(0,1fr);padding:6px}.berth{font-size:12px;overflow-wrap:anywhere}.vessel-marker .vessel-label{display:none!important}
+ .boards .head{padding:10px 12px}.boards .head b{font-size:18px;line-height:1.25}.boards .head small{font-size:12px}
+ .boards .scroll{overflow:visible}.boards table,.boards tbody{display:block;width:100%}
+ .boards thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+ .boards tbody{padding:6px}.boards tbody tr{display:grid;grid-template-columns:minmax(0,1fr) minmax(88px,auto);gap:7px 10px;padding:11px 9px;margin-bottom:6px;border:1px solid #c7e3f0;border-radius:8px;background:#f9fdff;min-width:0}
+ .boards tbody tr:last-child{margin-bottom:0}.boards tbody td{min-width:0;border:0;padding:0;font-size:13px;line-height:1.35;overflow-wrap:anywhere;white-space:normal}
+ .boards td strong{font-size:16px;line-height:1.25}.boards td small{font-size:11px}
+ .boards td[data-label]::before{content:attr(data-label);display:block;color:#526e80;font-size:11px;font-weight:600}
+ .boards td:first-child{grid-column:1;grid-row:1}.boards td.time{grid-column:2;grid-row:1;text-align:right;font-size:25px;white-space:nowrap}.boards td.time .estimate-label{font-size:11px}
+ .boards td:nth-child(2){grid-column:1;grid-row:2}.boards td:last-child{grid-column:2;grid-row:2;text-align:right}
+ .boards .status{font-size:11px;padding:5px 7px;max-width:135px;white-space:normal;overflow-wrap:anywhere}
+ .boards td.extra-cell{display:none}.layout.show-info .boards td.extra-cell{display:block;grid-row:3}.boards td.extra-cell:nth-child(4){grid-column:1}.boards td.extra-cell:nth-child(5){grid-column:2;text-align:right}
+ .boards td.empty{grid-column:1/-1!important;grid-row:auto!important;text-align:left!important;font-size:13px;padding:6px}.boards .foot{font-size:12px;padding:4px 3px}
+}
+@media(max-width:360px){main{padding-left:7px;padding-right:7px}.boards tbody tr{grid-template-columns:minmax(0,1fr) minmax(78px,auto);gap:5px}.boards td.time{font-size:23px}.boards .status{max-width:105px}.kpis{grid-template-columns:minmax(0,1fr)}}
+</style></head><body><nav><b>Bengkalis–Pakning Ferry</b><a href="/bengkalis">Bengkalis</a><a href="/pakning">Pakning</a><a class="desktop-only" href="/inspection">Inspection</a><button class="desktop-only" id="fullscreen" type="button" aria-label="Layar penuh">Layar penuh</button><details class="mobile-only mobile-nav" id="mobileNav"><summary>Menu</summary><div class="mobile-nav-menu"><a href="/inspection">Inspection</a><button id="mobileFullscreen" type="button">Layar penuh</button></div></details></nav><main><div class="eyebrow">Ferry Information Board</div><h1 id="title"></h1><p class="sub" id="intro"></p><div id="notice" class="warn">Menunggu data AIS...</div><div class="layout" id="publicLayout"><aside class="kpis" id="kpis"></aside><section class="card mapcard"><div class="head"><div><b>Peta Kapal Realtime</b><small id="mapStatus">Memuat CARTO Voyager</small></div><button class="mobile-only" type="button" id="insetToggle" aria-expanded="false" aria-controls="terminalInset">Detail dermaga</button></div><div class="maparea"><div id="map">Memuat peta...</div><div id="terminalInset" aria-label="Peta detail terminal"><div id="insetMap"></div><div id="insetCaption" class="inset-caption"></div></div></div><p class="mobile-only maphint">Ketuk ikon kapal untuk melihat informasi AIS.</p><div class="berths" id="berths"></div></section><div class="boards"><section class="card"><div class="head"><div><b id="arrivalTitle"></b><small>Kapal menuju terminal atau sudah tiba</small></div></div><div class="scroll"><table aria-label="Jadwal kedatangan"><thead><tr><th>Kapal</th><th>Dari</th><th>ETA</th><th>Kecepatan</th><th>Jarak</th><th>Status kedatangan</th></tr></thead><tbody id="arrivals"></tbody></table></div></section><section class="card"><div class="head"><div><b id="departureTitle"></b><small>Estimasi dan keberangkatan aktual pada siklus aktif</small></div></div><div class="scroll"><table aria-label="Jadwal keberangkatan"><thead><tr><th>Kapal</th><th>Tujuan</th><th>ETD</th><th>Dermaga</th><th>Status</th></tr></thead><tbody id="departures"></tbody></table></div></section><div class="foot" id="boardLegend">Jam ETA/ETD: biru = estimasi awal; hijau = estimasi saat sandar; hitam = aktual tidak terlambat; merah = aktual terlambat; abu-abu = tanpa pembanding. (Estimasi) = waktu prediksi.</div></div><button type="button" class="mobile-only" id="moreInfo" aria-expanded="false" aria-controls="kpis berths boardLegend arrivals departures">Informasi tambahan</button></div></main><script>
 const port=location.pathname==='/pakning'?'PAKNING':'BENGKALIS',other=port==='BENGKALIS'?'PAKNING':'BENGKALIS',name=port==='BENGKALIS'?'Bengkalis':'Pakning', $=id=>document.getElementById(id), el=(tag,t,cl)=>{let e=document.createElement(tag);e.textContent=t??'—';if(cl)e.className=cl;return e},tm=v=>v&&Number.isFinite(Date.parse(v))?new Date(v).toLocaleTimeString('id-ID',{timeZone:'Asia/Jakarta',hour:'2-digit',minute:'2-digit'}):'—',num=(v,d)=>v!==null&&v!==undefined&&v!==''&&Number.isFinite(Number(v))?Number(v).toFixed(d):'—';
 $('title').textContent=name+' Ferry Terminal';$('intro').textContent='Informasi terminal ini: kedatangan ke '+name+', keberangkatan dari terminal, posisi kapal, dan antrean kendaraan.';$('arrivalTitle').textContent='Kedatangan ke '+name;$('departureTitle').textContent='Keberangkatan dari '+name;document.querySelector('nav a[href="/'+port.toLowerCase()+'"]').classList.add('active');
-$('fullscreen').addEventListener('click',async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen()}catch(e){$('notice').textContent='Layar penuh tidak tersedia: '+e.message}});document.addEventListener('fullscreenchange',()=>{$('fullscreen').textContent=document.fullscreenElement?'Keluar layar penuh':'Layar penuh';if(map)map.resize();if(insetMap)insetMap.resize()});
+$('fullscreen').addEventListener('click',async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen()}catch(e){$('notice').textContent='Layar penuh tidak tersedia: '+e.message}});document.addEventListener('fullscreenchange',()=>{$('mobileFullscreen').textContent=$('fullscreen').textContent=document.fullscreenElement?'Keluar layar penuh':'Layar penuh';if(map)map.resize();if(insetMap&&insetVisible())insetMap.resize()});
+const mobile=matchMedia('(max-width:900px)');
+const insetVisible=()=>!mobile.matches||$('insetToggle').getAttribute('aria-expanded')==='true';
+$('moreInfo').onclick=()=>{const show=$('publicLayout').classList.toggle('show-info');$('moreInfo').setAttribute('aria-expanded',String(show));$('moreInfo').textContent=show?'Sembunyikan informasi tambahan':'Informasi tambahan'};
+$('mobileFullscreen').onclick=()=>{$('mobileNav').open=false;$('fullscreen').click()};
+if(!document.fullscreenEnabled)$('mobileFullscreen').style.display='none';
+$('insetToggle').onclick=()=>{const open=$('insetToggle').getAttribute('aria-expanded')!=='true';$('insetToggle').setAttribute('aria-expanded',String(open));$('insetToggle').textContent=open?'Tutup detail':'Detail dermaga';document.querySelector('.mapcard').classList.toggle('inset-open',open);syncInset()};
+function syncInset(){if(!map||!insetVisible())return;if(!insetMap)initInset();else{insetMap.resize();drawMarkers(lastRows,lastValid)}}
+mobile.addEventListener('change',()=>{if(map){map.resize();syncInset();drawMarkers(lastRows,lastValid)}});
 const berths=[['BKL-01','BENGKALIS',1.449921,102.136747],['BKL-02','BENGKALIS',1.449491,102.138242],['PKN-01','PAKNING',1.380001,102.148561],['PKN-02','PAKNING',1.37879,102.149836]];
 let map=null,insetMap=null,markers=[],insetMarkers=[],lastRows=[],lastValid=()=>false;const styleUrl='https://basemaps.cartocdn.com/gl/voyager-gl-style/style.json';$('insetCaption').textContent='Detail Dermaga '+name;
 function initMap(){
@@ -77,16 +155,16 @@ function initMap(){
  map=new maplibregl.Map({container:$('map'),style:styleUrl,center:[102.1435,1.4145],zoom:11.55,attributionControl:false});
  map.addControl(new maplibregl.NavigationControl({showCompass:false}),'top-right');
  map.addControl(new maplibregl.AttributionControl({compact:true}),'bottom-right');
- map.on('load',()=>{$('mapStatus').textContent='CARTO Voyager · MapLibre GL';map.resize();map.fitBounds([[102.136747,1.37879],[102.149836,1.449921]],{padding:{top:48,bottom:32,left:85,right:85},duration:0,maxZoom:12.5});drawMarkers(lastRows,lastValid)});
+ map.on('load',()=>{$('mapStatus').textContent='CARTO Voyager · MapLibre GL';map.resize();map.fitBounds([[102.136747,1.37879],[102.149836,1.449921]],{padding:mobile.matches?{top:30,bottom:25,left:24,right:24}:{top:48,bottom:32,left:85,right:85},duration:0,maxZoom:12.5});drawMarkers(lastRows,lastValid)});
  map.on('error',e=>{$('mapStatus').textContent='Peta: '+(e.error?.message||'resource gagal dimuat')});
- new ResizeObserver(()=>{if(map)map.resize();if(insetMap)insetMap.resize()}).observe($('map'));
+ new ResizeObserver(()=>{if(map)map.resize();if(insetMap&&insetVisible())insetMap.resize()}).observe($('map'));
  map.on('move',()=>arrangeLabels(map,markers));
  drawMarkers(lastRows,lastValid);
- initInset();
+ syncInset();
  }catch(e){map=null;$('map').textContent='MapLibre: '+e.message}
 }
 function kpi(icon,label,value,note){const a=el('div','','kpi'),b=el('div',icon,'symbol'),c=el('div','');c.append(el('label',label),el('strong',value),el('small',note));a.append(b,c);return a}
-function row(root,v,values){const tr=el('tr',''),td=el('td','');td.append(el('strong',v.shipname||v.mmsi),el('small',v.mmsi));tr.append(td);for(const [x,cls,estimated] of values){const t=el('td','',cls?.startsWith('time')?cls:'');t.append(el('span',x,cls==='status'?'status':''));if(estimated&&x!=='—')t.append(el('small','(Estimasi)','estimate-label'));tr.append(t)}root.append(tr)}
+function row(root,v,values){const tr=el('tr',''),td=el('td','');td.append(el('strong',v.shipname||v.mmsi),el('small',v.mmsi));tr.append(td);const labels=root.id==='arrivals'?['Dari','ETA','Kecepatan','Jarak','Status']:['Tujuan','ETD','Dermaga','Status'];for(const [i,[x,cls,estimated]] of values.entries()){const t=el('td','',cls?.startsWith('time')?cls:'');t.dataset.label=labels[i];if(i>=2&&i<values.length-1)t.classList.add('extra-cell');t.append(el('span',x,cls==='status'?'status':''));if(estimated&&x!=='—')t.append(el('small','(Estimasi)','estimate-label'));tr.append(t)}root.append(tr)}
 function empty(root,n,txt){let r=el('tr',''),c=el('td',txt,'empty');c.colSpan=n;r.append(c);root.append(r)}
 function fresh(v){return v.live_ais_quality==='FRESH'}
 function render(s){const ops=s.event_engine?.operational_vessels||{},rows=s.vessels||[],q=s.vehicles?.[port.toLowerCase()]||{},valid=v=>s.ais_status==='AVAILABLE'&&fresh(v),dep=Object.entries(ops).filter(([m,v])=>v.port===port&&v.quality==='FRESH').map(([m,v])=>rows.find(r=>String(r.mmsi)===m)||{mmsi:m}),occupied=new Set(dep.map(v=>ops[v.mmsi]?.berth).filter(Boolean)),arr=(s.event_engine?.arrival_board||[]).filter(t=>t.board_port===port&&t.board_kind==='ESTIMATE'),latest=rows.map(v=>v.ais_update_at).filter(x=>Number.isFinite(Date.parse(x))).sort((a,b)=>Date.parse(b)-Date.parse(a))[0],note=q.queue_car==null?'Menunggu data / rekonsiliasi':'Update '+tm(q.last_received);
@@ -147,7 +225,7 @@ function labelPosition(anchor,w,h,bounds,used){
  return best;
 }
 function arrangeLabels(target,list){
- if(!target||!list.length)return;
+ if(!target||!list.length||mobile.matches)return;
  const frame=target.getContainer().getBoundingClientRect(),inset=target===insetMap;
  const bounds={left:frame.left+3,right:frame.right-3,top:frame.top+(inset?22:3),bottom:frame.bottom-3};
  const used=list.map(m=>m.getElement().getBoundingClientRect());
@@ -181,7 +259,7 @@ function drawOn(target,rows,valid,isInset){
  const title=(v.shipname||v.mmsi)+(valid(v)?'':' · '+(v.live_ais_quality||'QC'));
  const label=el('span',title,'vessel-label');
  const icon=el('div','⛴','shipicon'+(valid(v)?'':' stale'));node.append(label,icon,el('span','','fix-dot'));node.title=title;
- const popup=new maplibregl.Popup({offset:16}).setText((v.shipname||v.mmsi)+' | SOG '+num(v.sog,1)+' kn | AIS '+tm(v.ais_update_at)+' WIB');
+ const popup=new maplibregl.Popup({offset:16}).setText((v.shipname||v.mmsi)+' | SOG '+num(v.sog,1)+' kn | AIS '+tm(v.ais_update_at)+' WIB'+(valid(v)?'':' | '+(v.live_ais_quality||'QC')));
  list.push(new maplibregl.Marker({element:node,anchor:'center'}).setLngLat([lon,lat]).setPopup(popup).addTo(target));
  }
  arrangeLabels(target,list);
@@ -189,7 +267,7 @@ function drawOn(target,rows,valid,isInset){
 }
 function drawMarkers(rows,valid){
  if(map){markers.forEach(m=>m.remove());markers=drawOn(map,rows,valid,false)}
- if(insetMap&&insetMap.loaded()){insetMarkers.forEach(m=>m.remove());insetMarkers=drawOn(insetMap,rows,valid,true)}
+ if(insetMap&&insetVisible()&&insetMap.loaded()){insetMarkers.forEach(m=>m.remove());insetMarkers=drawOn(insetMap,rows,valid,true)}
 }
 initMap();
 async function poll(){try{const r=await fetch('/api/status',{cache:'no-store'});if(!r.ok)throw Error('HTTP '+r.status);const data=await r.json();if(!Array.isArray(data.vessels))throw Error('Format AIS API tidak valid');render(data)}catch(e){$('notice').textContent='Koneksi API gagal: '+e.message+' — tampilan terakhir mungkin kedaluwarsa.'}finally{setTimeout(poll,5000)}}poll();
