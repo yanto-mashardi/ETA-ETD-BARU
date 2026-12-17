@@ -1,9 +1,9 @@
 """Authenticated administrative interface for AIS vessel selection."""
 from datetime import datetime, timezone
 import logging
-from fastapi import APIRouter, Header, HTTPException, Response
+from fastapi import APIRouter, HTTPException, Response, Request
 from pydantic import BaseModel, StrictBool, StrictInt, StrictStr
-from cctv_manager import admin
+from manager_auth import admin
 from vessel_registry import read_registry, update_registry, read_poll_status, stamp, INITIAL
 
 router = APIRouter(prefix="/api/inspection/vessels")
@@ -38,15 +38,15 @@ def view(data):
     return {"revision":data["revision"],"vessels":result,"api_status":provider,"poll_updated_at":status.get("updated_at") if recent else None,"poll_interval_seconds":10}
 
 @router.get("")
-def get_vessels(response: Response, authorization: str=Header(default="")):
-    admin(authorization)
+def get_vessels(response: Response, request: Request):
+    admin(request)
     response.headers["Cache-Control"]="no-store"
     try:return view(read_registry())
     except (OSError,ValueError):raise HTTPException(503,"Registry AIS tidak tersedia")
 
 @router.put("")
-def put_vessels(body: Selection, response: Response, authorization: str=Header(default="")):
-    admin(authorization)
+def put_vessels(body: Selection, response: Response, request: Request):
+    admin(request)
     response.headers["Cache-Control"]="no-store"
     try:
         data=update_registry(body.revision,[{"mmsi":v.mmsi,"active":v.active} for v in body.vessels])
