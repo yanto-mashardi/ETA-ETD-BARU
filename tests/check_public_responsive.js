@@ -21,9 +21,9 @@ async function noOverflow(page){
  const result=await page.evaluate(()=>{
   const w=document.documentElement.clientWidth;
   const els=[...document.querySelectorAll('nav>*,.mapcard,.boards,.boards tbody tr,.boards tbody td,#moreInfo,.kpis,.kpi,.berths,.berth,#terminalInset')].filter(x=>x.getClientRects().length);
-  return els.filter(x=>{const r=x.getBoundingClientRect();return r.left < -1 || r.right>w+1}).map(x=>[x.tagName,x.id,x.className]);
+  return els.filter(x=>{const r=x.getBoundingClientRect();return r.left < -1 || r.right>w+1}).map(x=>({tag:x.tagName,id:x.id,className:x.className,text:x.textContent.slice(0,80),left:x.getBoundingClientRect().left,right:x.getBoundingClientRect().right,viewport:w}));
  });
- assert.deepEqual(result,[],'visible layout extends beyond viewport');
+ assert.deepEqual(result,[],'visible layout extends beyond viewport at '+page.viewportSize().width+'px');
  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth+1));
 }
 (async()=>{
@@ -31,9 +31,9 @@ async function noOverflow(page){
  const origin='http://127.0.0.1:'+server.address().port;
  const browser=await chromium.launch({headless:true,args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
  try{
-  for(const width of [320,360,390,768,900,1280,1920]){
-   for(const port of (width===390?['bengkalis','pakning']:['bengkalis'])){
-    const page=await browser.newPage({viewport:{width,height:width<=900?844:900}});
+  for(const width of [320,360,390,768,900,901,1024,1101,1280,1366,1920]){
+   for(const port of ([390,1280].includes(width)?['bengkalis','pakning']:['bengkalis'])){
+    const page=await browser.newPage({viewport:{width,height:width<=900?844:width<=1366?720:900}});
     const errors=[];page.on('pageerror',e=>errors.push(e.message));
     // Real vendored MapLibre with an offline vector-free style; no external maps/provider needed.
     await page.route('https://basemaps.cartocdn.com/**',r=>r.fulfill({status:200,contentType:'application/json',headers:{'Access-Control-Allow-Origin':'*'},body:JSON.stringify({version:8,sources:{},layers:[{id:'background',type:'background',paint:{'background-color':'#c7dee2'}}]})}));
@@ -65,6 +65,10 @@ async function noOverflow(page){
      assert.equal(await page.locator('.layout').evaluate(e=>getComputedStyle(e).display),'grid');
      const k=await page.locator('#kpis').boundingBox(),map=await page.locator('.mapcard').boundingBox();
      assert.ok(k.x<map.x,'desktop columns preserved');
+     const boardsFit=await page.locator('.boards .scroll').evaluateAll(panels=>panels.every(p=>p.scrollWidth<=p.clientWidth+1));
+     assert.ok(boardsFit,'desktop schedule must not scroll horizontally at '+width+'px');
+     const cellsFit=await page.locator('.boards td').evaluateAll(cells=>cells.every(c=>c.scrollWidth<=c.clientWidth+1));
+     assert.ok(cellsFit,'desktop text must remain within its cells at '+width+'px');
     }
     assert.deepEqual(errors,[]);
     console.log('Responsive public dashboard passed:',port,width+'px');

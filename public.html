@@ -64,7 +64,36 @@ tbody tr:nth-child(odd){background:#eaf7ff}.status{background:#cfeaff;color:#084
 .inset-vessel{width:28px;height:28px}.inset-vessel .shipicon{width:28px;height:28px;font-size:17px;border-width:1px}.inset-vessel .vessel-label{font-size:11px;padding:2px 3px;bottom:32px;max-width:160px}
 .inset-berth{width:8px;height:8px;border-width:1px}.inset-berth-label{position:absolute;left:50%;top:10px;transform:translateX(-50%);white-space:nowrap;background:#ffffffec;padding:1px 3px;font-size:9px;border-radius:2px;color:#24536c;pointer-events:none}
 @media(max-width:650px){#terminalInset{width:46%;height:42%}}
-/* Mobile public board. Desktop styles remain unchanged. */
+/* Keep desktop schedule cells inside their panel, even with long ship names. */
+@media(min-width:901px){
+ .boards>.card,.boards .scroll{min-width:0;max-width:100%}
+ .boards table{table-layout:fixed;width:100%}
+ .boards th,.boards td{min-width:0;overflow-wrap:anywhere;word-break:normal}
+ .boards td strong,.boards td small,.boards .status{max-width:100%;overflow-wrap:anywhere;white-space:normal}
+ .boards .status{display:inline-block}
+ .boards table[aria-label="Jadwal kedatangan"] th:nth-child(1){width:25%}
+ .boards table[aria-label="Jadwal kedatangan"] th:nth-child(2){width:12%}
+ .boards table[aria-label="Jadwal kedatangan"] th:nth-child(3){width:17%}
+ .boards table[aria-label="Jadwal kedatangan"] th:nth-child(4){width:13%}
+ .boards table[aria-label="Jadwal kedatangan"] th:nth-child(5){width:12%}
+ .boards table[aria-label="Jadwal kedatangan"] th:nth-child(6){width:21%}
+ .boards table[aria-label="Jadwal keberangkatan"] th:nth-child(1){width:29%}
+ .boards table[aria-label="Jadwal keberangkatan"] th:nth-child(2){width:15%}
+ .boards table[aria-label="Jadwal keberangkatan"] th:nth-child(3){width:18%}
+ .boards table[aria-label="Jadwal keberangkatan"] th:nth-child(4){width:16%}
+ .boards table[aria-label="Jadwal keberangkatan"] th:nth-child(5){width:22%}
+}
+@media(min-width:1101px) and (max-width:1500px){
+ .boards .head b{font-size:21px}.boards .head small{font-size:14px}
+ .boards th{font-size:12px;padding:8px 5px}
+ .boards td{font-size:14px;padding:9px 5px}
+ .boards td strong{font-size:16px}.boards td small{font-size:12px}
+ .boards td.time{font-size:clamp(20px,1.7vw,25px)}
+ .boards td.time .estimate-label{font-size:11px}
+ .boards .status{font-size:12px;padding:5px}
+ .boards .foot{font-size:12px}
+}
+/* Mobile public board: map and schedules first. */
 .mobile-only{display:none}
 @media(max-width:900px){
  html,body{width:100%;min-width:0;height:auto;overflow-x:clip}
