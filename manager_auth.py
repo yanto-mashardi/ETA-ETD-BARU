@@ -61,7 +61,6 @@ def check_password(password):
 def initialize(password,reset=False):
     check_password(password)
     p=dbpath()
-    os.umask(0o077)
     with database(create=True) as db:
         db.executescript("""
         CREATE TABLE IF NOT EXISTS credential (id INTEGER PRIMARY KEY CHECK(id=1), password_hash TEXT NOT NULL);
@@ -208,6 +207,7 @@ def change_password(body:PasswordChange,request:Request,response:Response):
     return {"authenticated":False}
 
 def main():
+    os.umask(0o077)
     p=argparse.ArgumentParser()
     p.add_argument("action",choices=("init","reset","check"))
     a=p.parse_args()

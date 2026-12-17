@@ -2,6 +2,9 @@
 # Install only AIS registry and matching dashboard/engine code. Never deploy models,
 # data, archives, CCTV/YOLO, nginx, or ON AIR configuration.
 set -euo pipefail
+# This migration is superseded; replay only from the exact AIS release checkout.
+echo 'AIS migration already superseded. Use the release-specific deployment instructions; do not rerun this installer on current main.' >&2
+exit 1
 umask 027
 SRC=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 APP=/opt/BIMA2_NEXT/app
