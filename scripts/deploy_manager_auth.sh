@@ -6,6 +6,9 @@ umask 027
 SRC=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 APP=/opt/BIMA2_NEXT/app
 STATE=/var/lib/bima2-manager
+REG=/var/lib/bima2-ais
+DROP=/etc/systemd/system/bima2-next.service.d/40-manager-storage.conf
+DROP_SOURCE="$SRC/deploy/systemd/40-manager-storage.conf"
 BASE=8192c066a274ad5cd73b205b326006843129fa4c
 MODE=deploy
 if [[ "${1:-}" == --check ]]; then MODE=check; shift; fi
@@ -49,10 +52,18 @@ for i in "${!files[@]}"; do
    echo "Production drift: $f; stop deployment"; exit 1
  fi
 done
+test -d "$REG"
+test -f "$DROP_SOURCE"
+if [[ -e "$DROP" ]] && ! cmp -s "$DROP" "$DROP_SOURCE"; then
+  echo "Unmanaged systemd drop-in: $DROP; stop deployment"; exit 1
+fi
+command -v nsenter >/dev/null
+command -v setpriv >/dev/null
 echo "Preflight passed for $EXPECTED (HTTPS required)"
 [[ "$MODE" == deploy ]] || exit 0
 exec 9>/run/lock/bima2-manager-auth-deploy.lock
 flock -n 9
+created_drop=0
 rollback(){
  code=$?
  trap - ERR
@@ -64,6 +75,7 @@ rollback(){
      absent) rm -f "$APP/$f";;
    esac
  done
+ if [[ "$created_drop" == 1 ]]; then rm -f "$DROP"; systemctl daemon-reload || true; fi
  systemctl restart bima2-next || true
  exit "$code"
 }
@@ -85,12 +97,23 @@ for f in "${files[@]}"; do
  install -m 0644 "$SRC/$f" "$APP/$f.new"
  mv -f "$APP/$f.new" "$APP/$f"
 done
+if [[ ! -e "$DROP" ]]; then
+ install -d -m 0755 "$(dirname "$DROP")"
+ created_drop=1
+ install -m 0644 "$DROP_SOURCE" "$DROP"
+fi
+systemctl daemon-reload
 systemctl restart bima2-next
 for i in $(seq 1 45); do
  if curl -fsS --max-time 3 http://127.0.0.1:8766/api/status >/dev/null 2>&1; then break; fi
  [[ "$i" != 45 ]] || false
  sleep 2
 done
+pid=$(systemctl show bima2-next -p MainPID --value)
+[[ "$pid" =~ ^[1-9][0-9]*$ ]]
+# Run the write probe under the actual service mount namespace and UID.
+# Pass source via stdin: the service cannot traverse the root checkout.
+nsenter --target "$pid" --mount -- setpriv --reuid=bima2next --regid=bima2next --init-groups -- "$py" - "$STATE" "$REG" < "$SRC/scripts/check_manager_storage.py"
 for route in auth/session vessels cctv yolo; do
  [[ "$(curl -sS -H 'X-Forwarded-Proto: https' -o /dev/null -w '%{http_code}' "http://127.0.0.1:8766/api/inspection/$route")" == 401 ]]
 done
