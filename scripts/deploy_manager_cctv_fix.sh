@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
-# Install only CCTV manager code and module-specific notices. No backup files.
+# Cumulative public dashboard and Manager UI release. No backup files.
 set -euo pipefail
 SRC=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 APP=/opt/BIMA2_NEXT/app
 BASE=f7b3db79afa05c99feaebc98fd30fb0d6d669226
 PREVIOUS=12049084afc5d8318c0e37380a66e0faf5fd10f5
+DIALOG=39303c8ab55fdf6232fccdbb258bba72c33578fc
 MODE=deploy
 if [[ "${1:-}" == --check ]]; then MODE=check; shift; fi
 EXPECTED="${1:?Pass exact green main SHA}"
@@ -22,12 +23,13 @@ systemctl is-active --quiet bima2-ais-gdrive.timer
 for d in /var/lib/bima2-manager /var/lib/bima2-ais /var/lib/bima2-cctv; do
   systemctl show bima2-next -p ReadWritePaths --value | tr ' ' '\n' | grep -Fxq "$d"
 done
-files=(cctv_manager.py cctv_manager.html)
+files=(cctv_manager.py cctv_manager.html public.html)
 changed=()
 declare -A previous_ref
 for f in "${files[@]}"; do
   if cmp -s "$APP/$f" "$SRC/$f"; then continue; fi
-  if cmp -s "$APP/$f" <(git show "$PREVIOUS:$f"); then previous_ref[$f]="$PREVIOUS"
+  if cmp -s "$APP/$f" <(git show "$DIALOG:$f"); then previous_ref[$f]="$DIALOG"
+  elif cmp -s "$APP/$f" <(git show "$PREVIOUS:$f"); then previous_ref[$f]="$PREVIOUS"
   elif cmp -s "$APP/$f" <(git show "$BASE:$f"); then previous_ref[$f]="$BASE"
   else echo "Production drift: $f"; exit 1; fi
   changed+=("$f")
@@ -82,8 +84,12 @@ for route in auth/session vessels cctv yolo; do
 done
 page=$(curl -fsS --max-time 5 http://127.0.0.1:8766/inspection/manager)
 [[ "$page" == *'id="passwordDialog"'* ]]
+for route in bengkalis pakning; do
+ page=$(curl -fsS --max-time 5 "http://127.0.0.1:8766/$route")
+ [[ "$page" == *'id="moreInfo"'* && "$page" == *'id="insetToggle"'* ]]
+done
 systemctl is-active --quiet bima2-next
 systemctl is-active --quiet bima2-ais
 systemctl is-active --quiet bima2-ais-gdrive.timer
 trap - ERR
-echo "DEPLOYED $EXPECTED (CCTV Manager fix; no local code backup)"
+echo "DEPLOYED $EXPECTED (Public dashboard + Manager UI; no local code backup)"

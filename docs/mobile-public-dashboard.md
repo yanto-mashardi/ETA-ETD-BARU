@@ -1,0 +1,6 @@
+# Mobile public dashboard
+Bengkalis and Pakning public pages share public.html. At widths up to 900 CSS pixels the main map comes first, followed by compact arrival and departure cards. Additional metrics, berth occupancy, schedule details and color legend open on request. The terminal inset is initialized only when requested on mobile; tap a vessel icon to see its AIS details without overlapping permanent labels. The desktop grid, time colors, API and existing operational logic are retained. Inspection and Manager remain accessible via Menu. This release does not add CCTV video or change camera services.
+
+The CI browser test uses the real vendored MapLibre library with an offline background style and fixture AIS data at widths 320, 360, 390, 768, 900, 1280 and 1920; Pakning is also checked at 390. Production cartography and live data still require verification.
+
+Bundle with the deferred Manager password popup using scripts/deploy_manager_cctv_fix.sh --check <verified main SHA>, then the same script without --check. It checks recognized deployed Git baselines, installs only public.html and the two Manager files as needed, restores exact previous code from Git on failure, and does not restart the backend for HTML-only changes. No backup directory is created; AIS, archiving, models, CCTV, YOLO and ON AIR are untouched.
