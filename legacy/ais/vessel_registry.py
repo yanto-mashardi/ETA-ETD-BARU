@@ -109,14 +109,14 @@ def update_registry(revision, requested, p=None):
         atomic_write(p, result)
         return result
 
-def query_url(endpoint, selection):
+def query_url(endpoint, selection, include_aliases=False):
     # Preserve other query parameters and replace all prior vesselList values.
     parts = urlsplit(endpoint)
     params = [(k,v) for k,v in parse_qsl(parts.query, keep_blank_values=True)
               if k != "vesselList" and not k.startswith("vesselList[")]
     selected = {str(m) for m in selection}
     # Preserve explicitly known provider alias; canonical identity remains unchanged.
-    provider_ids = selected | {a for a,m in ALIASES.items() if m in selected}
+    provider_ids = selected | ({a for a,m in ALIASES.items() if m in selected} if include_aliases else set())
     params += [("vesselList[]", m) for m in sorted(provider_ids)]
     return urlunsplit((parts.scheme, parts.netloc, parts.path, urlencode(params), ""))
 
@@ -137,6 +137,8 @@ def write_poll_status(data):
     if p.parent.exists():
         # Poller runs as root; status contains only counters, canonical MMSI,
         # timestamps and error class, never URL, credentials or raw payload.
+        previous=read_poll_status()
+        data["last_seen"]={**previous.get("last_seen",{}), **data.get("vessels",{})}
         atomic_write(p, data, 0o644)
 
 def read_poll_status():

@@ -33,7 +33,8 @@ def view(data):
                 age=(now-stamp(info["ais_update_at"])).total_seconds()
                 state="DATA_DITERIMA" if 0<=age<=300 and info.get("data_quality") in ("FRESH","DELAYED") else "DATA_KEDALUWARSA"
             except (KeyError,ValueError,TypeError):state="TIMESTAMP_TIDAK_VALID"
-        result.append({**row,"shipname":info.get("shipname"),"ais_update_at":info.get("ais_update_at"),"status":state,"model_scope":"EXISTING" if row["mmsi"] in INITIAL else "WAITING_VALIDATION"})
+        last=status.get("last_seen",{}).get(row["mmsi"],{})
+        result.append({**row,"shipname":info.get("shipname") or last.get("shipname"),"ais_update_at":info.get("ais_update_at") or last.get("ais_update_at"),"status":state,"model_scope":"EXISTING" if row["mmsi"] in INITIAL else "WAITING_VALIDATION"})
     return {"revision":data["revision"],"vessels":result,"api_status":provider,"poll_updated_at":status.get("updated_at") if recent else None,"poll_interval_seconds":10}
 
 @router.get("")

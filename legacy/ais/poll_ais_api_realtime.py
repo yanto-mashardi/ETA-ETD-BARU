@@ -254,7 +254,7 @@ def poll_once(root: Path, cfg: dict) -> tuple[int, int]:
     payload = []
     if whitelist:
         try:
-            r = requests.get(query_url(endpoint, selected), headers=headers, timeout=float(api.get("timeout_seconds", 15)))
+            r = requests.get(query_url(endpoint, selected, include_aliases=os.getenv('BIMA2_AIS_QUERY_PROVIDER_ALIASES')=='1'), headers=headers, timeout=float(api.get("timeout_seconds", 15)))
             r.raise_for_status()
             payload = r.json()
             if not isinstance(payload, (list, dict)):
@@ -284,6 +284,10 @@ def poll_once(root: Path, cfg: dict) -> tuple[int, int]:
         out = out.sort_values("timestamp").drop_duplicates("mmsi", keep="last").sort_values("mmsi")
         out["timestamp"] = out["timestamp"].astype(str)
     output_csv = root / api["output_file"]
+    if out.empty and output_csv.exists():
+        # Preserve the CSV header even when no vessel is selected/available.
+        try: out = pd.read_csv(output_csv, nrows=0)
+        except pd.errors.EmptyDataError: pass
     atomic_csv(out, output_csv)
 
     # Canonical realtime state for ETA/dashboard: one latest row per target MMSI.
