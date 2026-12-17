@@ -20,6 +20,7 @@ from typing import Any
 import pandas as pd
 import requests
 import yaml
+from vessel_registry import read_registry, active_rows, query_url, write_poll_status, utcnow, after_activation
 
 
 def find_project_root() -> Path:
@@ -241,26 +242,36 @@ def poll_once(root: Path, cfg: dict) -> tuple[int, int]:
     if not endpoint:
         raise RuntimeError("AIS API endpoint belum tersedia. Set environment variable AIS_API_URL atau isi config/project_config.yaml > ais.api.endpoint.")
 
+    registry = read_registry()
+    selected = active_rows(registry)
+    whitelist = {int(m) for m in selected}
     headers = {"Accept": "application/json"}
     key = os.environ.get(str(api.get("api_key_env", "AIS_API_KEY")), "").strip()
     if key:
         scheme = str(api.get("auth_scheme", "Bearer")).strip()
         headers[str(api.get("auth_header", "Authorization"))] = f"{scheme} {key}".strip()
 
-    r = requests.get(endpoint, headers=headers, timeout=float(api.get("timeout_seconds", 15)))
-    r.raise_for_status()
-    payload = r.json()
-    if bool(api.get("store_raw_payload", False)):
-        append_raw(payload, root / api["raw_dir"])
+    payload = []
+    if whitelist:
+        try:
+            r = requests.get(query_url(endpoint, selected, include_aliases=os.getenv('BIMA2_AIS_QUERY_PROVIDER_ALIASES')=='1'), headers=headers, timeout=float(api.get("timeout_seconds", 15)))
+            r.raise_for_status()
+            payload = r.json()
+            if not isinstance(payload, (list, dict)):
+                raise ValueError("Unexpected AIS payload")
+        except Exception as exc:
+            write_poll_status({"revision": registry["revision"], "updated_at": utcnow(), "status": "ERROR", "error": type(exc).__name__, "vessels": {}})
+            raise
+        if bool(api.get("store_raw_payload", False)):
+            append_raw(payload, root / api["raw_dir"])
 
     rows = unwrap_payload(payload)
-    whitelist = {int(x) for x in ais["vessel_filter"]["mmsi_whitelist"]}
     centers = terminal_centers(root, cfg)
     fmap = ais["field_map"]
     qc = ais.get("quality_control", {})
     buffer_nm = float(ais["corridor_filter"].get("buffer_nm", 2.0))
     normalized = [normalize_one(x, fmap, qc, centers, buffer_nm, whitelist) for x in rows]
-    normalized = [x for x in normalized if x is not None]
+    normalized = [x for x in normalized if x is not None and after_activation(selected[str(x['mmsi'])], x.get('ais_update_at'))]
 
     rejected=[]
     for raw in rows:
@@ -273,6 +284,10 @@ def poll_once(root: Path, cfg: dict) -> tuple[int, int]:
         out = out.sort_values("timestamp").drop_duplicates("mmsi", keep="last").sort_values("mmsi")
         out["timestamp"] = out["timestamp"].astype(str)
     output_csv = root / api["output_file"]
+    if out.empty and output_csv.exists():
+        # Preserve the CSV header even when no vessel is selected/available.
+        try: out = pd.read_csv(output_csv, nrows=0)
+        except pd.errors.EmptyDataError: pass
     atomic_csv(out, output_csv)
 
     # Canonical realtime state for ETA/dashboard: one latest row per target MMSI.
@@ -292,6 +307,7 @@ def poll_once(root: Path, cfg: dict) -> tuple[int, int]:
     if bool(api.get("append_history", False)):
         # Keep the existing historical CSV schema and column order unchanged.
         append_csv(pd.DataFrame(normalized).drop(columns=["provider_observation_basis","reported_mmsi"],errors="ignore"), root / api["history_file"])
+    write_poll_status({"revision": registry["revision"], "updated_at": utcnow(), "status": "OK" if whitelist else "PAUSED", "received_count": len(rows), "accepted_count": len(vessels), "vessels": {str(v["mmsi"]): {"shipname": v.get("shipname"), "ais_update_at": v.get("ais_update_at"), "data_quality": v.get("data_quality")} for v in vessels}})
     return len(rows), len(vessels)
 
 
@@ -310,7 +326,7 @@ def main() -> None:
         except KeyboardInterrupt:
             break
         except Exception as exc:
-            print(f"AIS API ERROR: {exc}", flush=True)
+            print(f"AIS API ERROR: {type(exc).__name__}", flush=True)
             if args.once:
                 raise
         if args.once:

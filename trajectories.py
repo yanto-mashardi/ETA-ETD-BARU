@@ -5,6 +5,7 @@ from datetime import datetime,date,timedelta,timezone
 from zoneinfo import ZoneInfo
 from collections import defaultdict,Counter
 from events import MMSI,PORTS,dt,geometry,minutes,canonical_mmsi
+from vessel_registry import all_mmsi
 WIB=ZoneInfo("Asia/Jakarta")
 MAX_GAP=10
 _lock=threading.Lock()
@@ -49,13 +50,13 @@ def records(ais,day):
                 if not isinstance(e,dict):continue
                 for r in messages(e.get("payload")):
                     if isinstance(r,dict):yield r,e.get("received_at")
-def normalize(r,received,day,diagnostics=None):
+def normalize(r,received,day,diagnostics=None,allowed=None):
     def reject(reason):
         if diagnostics is not None:diagnostics[reason]+=1
         return None
     try:
         m=canonical_mmsi(r.get("mmsi",r.get("immsi","")))
-        if m not in MMSI:return reject('MMSI_OUTSIDE_SCOPE')
+        if m not in (all_mmsi() if allowed is None else allowed):return reject('MMSI_OUTSIDE_SCOPE')
         raw=json.loads(r.get("raw_json") or "{}")
         if not isinstance(raw,dict):return reject('RAW_NOT_OBJECT')
         value=r.get("timestamp") or raw.get("timestamp")
@@ -109,7 +110,8 @@ def split_trips(points,journal=()):
     return out
 def daily(ais,day,journal=()):
     journal=tuple(journal)
-    key=(str(ais),day.isoformat(),tuple(sorted((r["trip_id"],r.get("D0_utc"),r.get("ATA"),r.get("etd_real"),r.get("status"),r.get("last_fix_utc") if str(r.get("status","")).startswith("INCOMPLETE_") else None) for r in journal)))
+    scope=all_mmsi()
+    key=(str(ais),day.isoformat(),tuple(sorted(scope)),tuple(sorted((r["trip_id"],r.get("D0_utc"),r.get("ATA"),r.get("etd_real"),r.get("status"),r.get("last_fix_utc") if str(r.get("status","")).startswith("INCOMPLETE_") else None) for r in journal)))
     with _lock:
         now=time.monotonic()
         if key in _cache and now-_cache[key][0]<CACHE_TTL:return _cache[key][1]
@@ -117,10 +119,10 @@ def daily(ais,day,journal=()):
         groups=defaultdict(dict);conflicts=set();diagnostics=defaultdict(Counter);seen_names={}
         for r,rx in records(ais,day):
             m=canonical_mmsi(r.get('mmsi',r.get('immsi','')))
-            if m not in MMSI:continue
+            if m not in scope:continue
             diagnostics[m]['SOURCE_RECORDS']+=1
             if r.get('shipname'):seen_names[m]=r['shipname']
-            p=normalize(r,rx,day,diagnostics[m])
+            p=normalize(r,rx,day,diagnostics[m],scope)
             if not p:continue
             diagnostics[m]['NORMALIZED_RECORDS']+=1
             k=(p["mmsi"],p["ts"])
@@ -130,7 +132,7 @@ def daily(ais,day,journal=()):
             elif not old or p["received"]<old["received"]:
                 groups[p["mmsi"]][p["ts"]]=p
         trips=[];count=0;vessel_counts=[]
-        for m in sorted(MMSI):
+        for m in sorted(scope):
             group=groups.get(m,{})
             pts=sorted((p for ts,p in group.items() if (m,ts) not in conflicts),key=lambda x:dt(x["ts"]))
             count+=len(pts);segments=split_trips(pts,[r for r in journal if str(r.get('mmsi'))==m]);trips.extend(segments)

@@ -14,6 +14,7 @@ class OperationalTracker(TrackerState):
         rows=[r for r in self.state.get("trip_monitor",{}).values() if str(r["mmsi"])==p["mmsi"]]
         if not rows:return
         r=max(rows,key=lambda x:dt(row_start(x)))
+        if r.get("status")=="INCOMPLETE_MONITORING_PAUSED":return
         if not str(r.get("status","")).startswith("INCOMPLETE_") or not r.get("D0_utc") or r.get("ATA") or r.get("etd_real") or r["destination_port"]!=p["port"] or not 15<=minutes(r["D0_utc"],p["ts"])<=120:return
         v["voyage"]={k:r[k] for k in ("D0_utc","origin_port","destination_port")}
         v["voyage"]["qc_flags"]=["RECOVERED_AFTER_GAP"]
@@ -129,7 +130,7 @@ from trajectories import messages,normalize,WIB
 MAX_BYTES=4*1024*1024
 MAX_LOOKBACK_MIN=180
 
-def find_arrival(ais,p):
+def find_arrival(ais,p,not_before=None):
     now=dt(p["ts"]);m=p["mmsi"];port=p["port"]
     points={};conflicts=set()
     for day in {now.date(),(now-timedelta(minutes=MAX_LOOKBACK_MIN)).date()}:
@@ -146,7 +147,7 @@ def find_arrival(ais,p):
                         for r in messages(e.get("payload")):
                             if not isinstance(r,dict) or canonical_mmsi(r.get("mmsi",r.get("immsi","")))!=m:continue
                             stamp=dt(r["timestamp"])
-                            if not 0<=minutes(stamp,now)<=MAX_LOOKBACK_MIN:continue
+                            if not 0<=minutes(stamp,now)<=MAX_LOOKBACK_MIN or (not_before and stamp<dt(not_before)):continue
                             x=normalize(r,rx,stamp.astimezone(WIB).date())
                             if not x:continue
                             try:cog=float(r.get("course",r.get("cog")))

@@ -1,0 +1,46 @@
+name: AIS registry CI
+on:
+  push:
+    branches: [main, 'development/**']
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  ais-regression:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install isolated test dependencies (no production model artifacts)
+        run: python -m pip install "numpy==1.26.4" "pandas==2.2.3" "joblib==1.4.2" "requests==2.32.3" "PyYAML==6.0.2" "fastapi==0.115.12" "httpx==0.28.1"
+      - name: Python syntax and registry parity
+        run: |
+          python -m compileall -q app.py live.py live_events.py events.py trajectories.py vessel_registry.py vessel_manager.py legacy/ais tests
+          cmp vessel_registry.py legacy/ais/vessel_registry.py
+      - name: AIS and ETA/ETD integration regression
+        run: python -m unittest discover -s tests -v
+      - name: Snapshot YOLO retention regression
+        run: python -m unittest discover -s snapshot_yolo -p 'test_*.py' -v
+      - name: Deployment syntax
+        run: bash -n scripts/deploy_ais_registry.sh
+      - name: Dashboard JavaScript syntax
+        run: |
+          python - <<'PY'
+          import re, subprocess, tempfile
+          from pathlib import Path
+          with tempfile.TemporaryDirectory() as d:
+              for file in ('cctv_manager.html','dashboard.html','public.html'):
+                  for i, script in enumerate(re.findall(r'<script\b[^>]*>(.*?)</script>',Path(file).read_text(),re.S|re.I)):
+                      if not script.strip():continue
+                      path=Path(d)/f'{file}.{i}.js'
+                      path.write_text(script)
+                      subprocess.run(['node','--check',str(path)],check=True)
+          PY
