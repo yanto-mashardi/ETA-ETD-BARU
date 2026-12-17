@@ -33,6 +33,7 @@ jobs:
         run: |
           bash -n scripts/deploy_ais_registry.sh
           bash -n scripts/deploy_manager_auth.sh
+          bash -n scripts/deploy_manager_cctv_fix.sh
       - name: Storage write access under systemd hardening
         run: |
           set -euo pipefail
