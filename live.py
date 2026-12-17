@@ -14,6 +14,7 @@ from live_events import OperationalTracker,find_arrival
 from events import read_seed,classify,atomic_json,dt,resolve,quality,same_wib_day,observation_is_today
 from engine import estimate
 from stockflow import Ledger
+from vessel_registry import read_registry, active_rows, after_activation, INITIAL
 
 class Live:
     def __init__(self,root,ais,models,release,timestamp_field="ais_update_at"):
@@ -48,6 +49,14 @@ class Live:
                 raise
     def _tick(self):
         now=datetime.now(timezone.utc)
+        selected=active_rows()
+        # Close only the active operational state; retain historical rows and cycles.
+        for m,v in list(self.tracker.state['vessels'].items()):
+            last=v.get('last') or {}
+            if m not in selected or not after_activation(selected[m], last.get('source_fix_utc') or last.get('ts')):
+                if v.get('voyage'):record_trip(self.tracker.state,m,v,status='INCOMPLETE_MONITORING_PAUSED')
+                del self.tracker.state['vessels'][m]
+                atomic_json(self.path,self.tracker.state)
         try:
             with self.ais.open(encoding="utf-8-sig",newline="") as f:
                 import os
@@ -55,11 +64,12 @@ class Live:
         except (OSError,csv.Error):
             self.raw_rows=[];self.classified={};self.file_mtime=None
             raise
+        rows=[r for r in rows if str(r.get('mmsi')) in selected and after_activation(selected[str(r.get('mmsi'))],r.get('ais_update_at'))]
         self.raw_rows=rows;self.classified={};self.file_mtime=mtime
         if now.timestamp()-mtime>300:
             self.error="AIS_FILE_STALE";return
         for row in rows:
-            try: p=classify(row,now,self.field)
+            try: p=classify(row,now,self.field,allowed=selected)
             except (ValueError,KeyError,TypeError) as e: self.rejected+=1;self.rejection_reasons[str(e)[:120]]+=1;continue
             self.classified[p["mmsi"]]=dict(p)
             with self.lock:
@@ -82,7 +92,7 @@ class Live:
                 stop=current.get("stop")
                 if p["candidate"] and stop and not current.get("voyage") and not stop.get("arrival_recovery_attempted"):
                     stop["arrival_recovery_attempted"]=True
-                    first=find_arrival(self.ais,p)
+                    first=find_arrival(self.ais,p,selected[p['mmsi']].get('enabled_since'))
                     if first:events.append(self.tracker.arrival_only(current,p,first,"RECOVERED_ARRIVAL"))
                 completed=self.tracker.state["cycles"][ncycles:]
                 if old.get("voyage") and (not current.get("voyage") or trip_key(p["mmsi"],old["voyage"])!=trip_key(p["mmsi"],current["voyage"])):
@@ -101,7 +111,9 @@ class Live:
                         key=trip_key(p["mmsi"],current["voyage"])
                         self.tracker.state.setdefault("departure_outbox",{})[key]=dict(port=event["features"]["origin_port"],mmsi=p["mmsi"],ts=event["issue_utc"])
                     result={"status":"WAITING_MODEL_OR_HISTORY","issue_utc":event["issue_utc"],"published_at":event["published_at"],"release":self.release,"features":event["features"]}
-                    if self.models is not None and self.tracker.seed_count:
+                    if p['mmsi'] not in INITIAL:
+                        result['status']='WAITING_VESSEL_MODEL_VALIDATION'
+                    elif self.models is not None and self.tracker.seed_count:
                         try:
                             result.update(estimate(self.models,event["issue_utc"],event["features"],event["phase"]))
                             result["status"]="PROVISIONAL_UNVALIDATED"
@@ -136,12 +148,14 @@ class Live:
         with self.lock:
             now=now or datetime.now(timezone.utc)
             rows=daily_rows(self.tracker.state,now.astimezone(WIB).date())
+            selected=active_rows()
             states={m:s for m,s in self.tracker.snapshot(now).items()
-                    if observation_is_today(s.get("last_observation"),now)}
+                    if m in selected and observation_is_today(s.get('last_observation'),now) and after_activation(selected[m],(s.get('last_observation') or {}).get('source_fix_utc') or (s.get('last_observation') or {}).get('ts'))}
+            ais_rows=[r for r in ais_rows if str(r.get('mmsi')) in selected and after_activation(selected[str(r.get('mmsi'))],r.get('ais_update_at'))]
             active={m:r for m,r in active_trip_rows(self.tracker.state).items() if m in states}
             # Historical trip context is retained for a voyage with fresh observations after midnight.
             journal=self.tracker.state.get("trip_monitor",{})
-            boards=publish(ais_rows,ais_status,now,journal.values(),active,states,self.classified)
+            boards=publish(ais_rows,ais_status,now,journal.values(),active,states,{m:r for m,r in self.classified.items() if m in states})
             return {"arrival_board":boards["arrivals"],"departure_board":boards["departures"],"operational_vessels":boards["vessels"],"publication_issues":boards["issues"],"active_trip_predictions":active,"prediction_evaluation":rows,"vessels":states,"history_seed_count":self.tracker.seed_count,
                     "completed_live_cycles":len(self.tracker.state["cycles"]),"status":"STAGING_UNVALIDATED" if not self.error else "ERROR:"+self.error,"rejected_rows":self.rejected,"rejection_reasons":dict(self.rejection_reasons),"duplicate_polls":self.duplicates,"timestamp_field":self.field}
 
@@ -150,12 +164,13 @@ class Live:
             now=now or datetime.now(timezone.utc)
             age=max(0,now.timestamp()-self.file_mtime) if self.file_mtime is not None else None
             status="UNAVAILABLE" if age is None else "STALE" if age>300 else "AVAILABLE"
-            rows=[quality(r,now) for r in self.raw_rows]
+            selected=active_rows()
+            rows=[quality(r,now) for r in self.raw_rows if str(r.get('mmsi')) in selected and after_activation(selected[str(r.get('mmsi'))],r.get('ais_update_at'))]
             rows=[r for r in rows if r["live_ais_quality"]=="INVALID_TIMESTAMP" or same_wib_day(r.get("ais_update_at"),now)]
             seen={str(r.get("mmsi")) for r in rows}
             for m,v in self.tracker.state["vessels"].items():
                 p=v.get("last") or {}
-                if m not in seen and observation_is_today(p,now) and p.get("latitude") is not None and p.get("longitude") is not None:
+                if m in selected and after_activation(selected[m],p.get("source_fix_utc") or p.get("ts")) and m not in seen and observation_is_today(p,now) and p.get("latitude") is not None and p.get("longitude") is not None:
                     rows.append(dict(mmsi=m,shipname=v.get("shipname") or m,latitude=p["latitude"],longitude=p["longitude"],sog=p["sog"],ais_update_at=p.get("source_fix_utc",p["ts"]),live_ais_quality="STALE",live_ais_age_seconds=max(0,(now-dt(p.get("source_fix_utc",p["ts"]))).total_seconds())))
             if status!="AVAILABLE":
                 for r in rows:

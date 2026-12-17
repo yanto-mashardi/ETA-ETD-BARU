@@ -34,7 +34,7 @@ function drawTracks(){
  const choice=$('trackTrip').value,visible=newestFirst(all.filter(t=>(!ship||t.mmsi===ship)&&(!choice||t.trip_id===choice)),t=>t.start_time);
  const root=$('trackRows'),top=$('trackTableScroll').scrollTop;root.replaceChildren();const features=[];
  for(const t of visible){
- const color=vesselColors[String(t.mmsi)]||'#526579';
+ const color=vesselColors[String(t.mmsi)]||'hsl('+((Number(t.mmsi)*137.508)%360)+',65%,40%)';
  const coords=t.points.map(p=>[p.lon,p.lat]);
  if(coords.length>1)features.push({type:'Feature',properties:{color,kind:'line'},geometry:{type:'LineString',coordinates:coords}});
  for(let i=0;i<coords.length;i++)features.push({type:'Feature',properties:{color,kind:i===0?'start':i===coords.length-1?'end':'point'},geometry:{type:'Point',coordinates:coords[i]}});

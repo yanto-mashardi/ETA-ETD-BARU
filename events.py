@@ -50,10 +50,10 @@ def quality(row,now):
         return dict(row,live_ais_age_seconds=round(seconds,1),live_ais_quality="FUTURE" if seconds<0 else "STALE" if seconds>300 else "QC" if str(row.get("inference_allowed","")).lower() not in ("true","1") else "FRESH")
     except (ValueError,KeyError,TypeError):return dict(row,live_ais_age_seconds=None,live_ais_quality="INVALID_TIMESTAMP")
 
-def classify(row,now,field="ais_update_at"):
+def classify(row,now,field="ais_update_at",allowed=None):
     if str(row.get("inference_allowed","")).lower() not in ("true","1"): raise ValueError("AIS inference not permitted")
     m=canonical_mmsi(row["mmsi"])
-    if m not in MMSI: raise ValueError("Vessel outside research scope")
+    if m not in (MMSI if allowed is None else allowed): raise ValueError("Vessel outside research scope")
     stamp=dt(row[field])
     if not 0<=(now-stamp).total_seconds()<=300: raise ValueError("Stale or future AIS fix")
     lat,lon,sog=map(float,(row["latitude"],row["longitude"],row["sog"]))
