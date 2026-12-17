@@ -1,0 +1,26 @@
+const fs=require('node:fs'),assert=require('node:assert/strict'),vm=require('node:vm');
+const html=fs.readFileSync('cctv_manager.html','utf8');
+const form=html.match(/<dialog id="passwordDialog"[\s\S]*?<\/dialog>/)[0];
+assert.ok(form.includes('id="passwordForm"'));
+assert.equal((html.match(/id="passwordForm"/g)||[]).length,1);
+assert.ok(!html.slice(html.indexOf('<div id="managerContent"'),html.indexOf('</main>')).includes('id="passwordForm"'));
+assert.ok(html.includes("el('passwordDialog').open||activeNotice"));
+const ids=['passwordOpen','passwordDialog','noticeDialog','passwordForm','passwordMessage','currentPassword','newPassword','confirmPassword','passwordSave','passwordCancel'];
+const nodes=Object.fromEntries(ids.map(id=>[id,{value:'',hidden:false,disabled:false,open:false,handlers:{},addEventListener(k,f){this.handlers[k]=f},focus(){this.focused=true},showModal(){this.open=true},close(){this.open=false;this.handlers.close?.()}}]));
+nodes.passwordForm.reset=()=>{for(const id of ['currentPassword','newPassword','confirmPassword'])nodes[id].value=''};
+let requests=[],notices=[],failure=null,resolveRequest=null,loggedOut=0,noticeCalls=0;
+const ctx=vm.createContext({el:id=>nodes[id],signedIn:true,epoch:0,auth:async(path,body)=>{requests.push({path,body});if(failure)throw Error(failure);return new Promise(resolve=>{resolveRequest=resolve})},logout:()=>{loggedOut++;ctx.signedIn=false;ctx.epoch++;vm.runInContext('closePassword()',ctx)},msg:m=>notices.push(m),nextNotice:()=>noticeCalls++});
+const script=html.split('// Password dialog controller')[1].split('// End password dialog controller')[0];vm.runInContext(script,ctx);
+const fill=(old,next,confirm)=>{nodes.currentPassword.value=old;nodes.newPassword.value=next;nodes.confirmPassword.value=confirm};
+const submit=()=>nodes.passwordForm.onsubmit({preventDefault(){}});
+(async()=>{
+ assert.equal(nodes.passwordDialog.open,false);
+ nodes.passwordOpen.onclick();assert.ok(nodes.passwordDialog.open);assert.ok(nodes.currentPassword.focused);
+ fill('old-password','new-password-123','mismatch');await submit();assert.equal(requests.length,0);assert.match(nodes.passwordMessage.textContent,/tidak sama/);
+ nodes.passwordCancel.onclick();assert.equal(nodes.passwordDialog.open,false);assert.equal(nodes.newPassword.value,'');
+ nodes.passwordOpen.onclick();fill('old-password','new-password-123','new-password-123');failure='Password salah';await submit();assert.equal(nodes.passwordDialog.open,true);assert.equal(nodes.passwordMessage.textContent,'Password salah');assert.equal(nodes.currentPassword.value,'');
+ failure=null;fill('old-password','new-password-123','new-password-123');const pending=submit();assert.ok(nodes.passwordSave.disabled);nodes.passwordCancel.onclick();assert.ok(nodes.passwordDialog.open);let blocked=false;nodes.passwordDialog.handlers.cancel({preventDefault(){blocked=true}});assert.ok(blocked);await submit();assert.equal(requests.length,2);
+ resolveRequest({authenticated:false});await pending;assert.equal(loggedOut,1);assert.equal(nodes.passwordDialog.open,false);assert.equal(nodes.newPassword.value,'');assert.match(notices[0],/berhasil/);assert.ok(noticeCalls>0);
+ nodes.passwordOpen.onclick();assert.equal(nodes.passwordDialog.open,false);
+ console.log('Password dialog visibility, validation, cancellation, failure and successful logout passed');
+})().catch(e=>{console.error(e);process.exitCode=1});

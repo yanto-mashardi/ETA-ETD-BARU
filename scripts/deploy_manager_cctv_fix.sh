@@ -4,6 +4,7 @@ set -euo pipefail
 SRC=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 APP=/opt/BIMA2_NEXT/app
 BASE=f7b3db79afa05c99feaebc98fd30fb0d6d669226
+PREVIOUS=12049084afc5d8318c0e37380a66e0faf5fd10f5
 MODE=deploy
 if [[ "${1:-}" == --check ]]; then MODE=check; shift; fi
 EXPECTED="${1:?Pass exact green main SHA}"
@@ -23,9 +24,12 @@ for d in /var/lib/bima2-manager /var/lib/bima2-ais /var/lib/bima2-cctv; do
 done
 files=(cctv_manager.py cctv_manager.html)
 changed=()
+declare -A previous_ref
 for f in "${files[@]}"; do
   if cmp -s "$APP/$f" "$SRC/$f"; then continue; fi
-  if ! cmp -s "$APP/$f" <(git show "$BASE:$f"); then echo "Production drift: $f"; exit 1; fi
+  if cmp -s "$APP/$f" <(git show "$PREVIOUS:$f"); then previous_ref[$f]="$PREVIOUS"
+  elif cmp -s "$APP/$f" <(git show "$BASE:$f"); then previous_ref[$f]="$BASE"
+  else echo "Production drift: $f"; exit 1; fi
   changed+=("$f")
 done
 pid=$(systemctl show bima2-next -p MainPID --value)
@@ -42,18 +46,20 @@ rollback(){
  trap - ERR
  echo "Deployment failed; restoring previous tracked code from Git" >&2
  for f in "${changed[@]}"; do
-   git show "$BASE:$f" > "$APP/$f.new"
+   git show "${previous_ref[$f]}:$f" > "$APP/$f.new"
    chmod 0644 "$APP/$f.new"; mv -f "$APP/$f.new" "$APP/$f"
  done
- systemctl restart bima2-next || true
+ if [[ "$restart_needed" == 1 ]]; then systemctl restart bima2-next || true; fi
  exit "$code"
 }
+restart_needed=0
+for f in "${changed[@]}"; do [[ "$f" != *.py ]] || restart_needed=1; done
 trap rollback ERR
 for f in "${changed[@]}"; do
  install -m 0644 "$SRC/$f" "$APP/$f.new"
  mv -f "$APP/$f.new" "$APP/$f"
 done
-systemctl restart bima2-next
+if [[ "$restart_needed" == 1 ]]; then systemctl restart bima2-next; fi
 for i in $(seq 1 45); do
  if curl -fsS --max-time 3 http://127.0.0.1:8766/api/status >/dev/null 2>&1; then break; fi
  [[ "$i" != 45 ]] || false
@@ -74,6 +80,8 @@ PY
 for route in auth/session vessels cctv yolo; do
  [[ "$(curl -sS --max-time 5 -H 'X-Forwarded-Proto: https' -o /dev/null -w '%{http_code}' "http://127.0.0.1:8766/api/inspection/$route")" == 401 ]]
 done
+page=$(curl -fsS --max-time 5 http://127.0.0.1:8766/inspection/manager)
+[[ "$page" == *'id="passwordDialog"'* ]]
 systemctl is-active --quiet bima2-next
 systemctl is-active --quiet bima2-ais
 systemctl is-active --quiet bima2-ais-gdrive.timer

@@ -1,0 +1,4 @@
+# Manager password dialog
+The password form now opens in a native modal from the Ganti Password button next to Keluar. Validation and server errors stay inside the dialog, the form is cleared on dismissal or logout, and unrelated polling notices are queued until it closes. Existing auth API and session revocation are unchanged.
+
+Deployment deferred at operator request. Bundle with the next planned release. The cumulative scripts/deploy_manager_cctv_fix.sh accepts either prior verified production baseline and restores the exact previous Git version on failure. If only HTML changes, no backend restart is necessary. No code backup directory, password changes or state changes are created by deployment. CI includes a DOM-controller simulation; final visual and interaction verification on the production browser remains required.

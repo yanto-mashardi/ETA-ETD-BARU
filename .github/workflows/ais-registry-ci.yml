@@ -63,6 +63,8 @@ jobs:
           PY
       - name: Manager module error notices
         run: node tests/check_manager_notices.js
+      - name: Manager password dialog behavior
+        run: node tests/check_manager_password_dialog.js
       - name: Dashboard JavaScript syntax
         run: |
           python - <<'PY'
