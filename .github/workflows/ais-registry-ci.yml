@@ -33,6 +33,33 @@ jobs:
         run: |
           bash -n scripts/deploy_ais_registry.sh
           bash -n scripts/deploy_manager_auth.sh
+      - name: Storage write access under systemd hardening
+        run: |
+          set -euo pipefail
+          grep -Fx '[Service]' deploy/systemd/40-manager-storage.conf
+          grep -Fx 'ReadWritePaths=/var/lib/bima2-manager /var/lib/bima2-ais' deploy/systemd/40-manager-storage.conf
+          probe=$(mktemp -d /var/lib/bima2-ci-storage.XXXXXX 2>/dev/null || sudo mktemp -d /var/lib/bima2-ci-storage.XXXXXX)
+          trap 'sudo rm -rf -- "$probe"' EXIT
+          sudo chown "$(id -u):$(id -g)" "$probe"
+          mkdir "$probe/manager" "$probe/ais"
+          python - "$probe/manager/auth.sqlite" <<'PY'
+          import sqlite3,sys
+          with sqlite3.connect(sys.argv[1]) as db:
+              db.execute('CREATE TABLE credential(id INTEGER PRIMARY KEY, password_hash TEXT)')
+              db.execute('INSERT INTO credential VALUES(1,?)',('fixture',))
+          PY
+          cp scripts/check_manager_storage.py "$probe/probe.py"
+          # A strict unit with no exceptions must reject the probe.
+          if sudo systemd-run --wait --pipe --collect -p ProtectSystem=strict -p "User=$(id -un)" /usr/bin/python3 "$probe/probe.py" "$probe/manager" "$probe/ais"; then
+            echo 'Expected readonly filesystem failure'; exit 1
+          fi
+          # The two additive exceptions must allow the same probe.
+          sudo systemd-run --wait --pipe --collect -p ProtectSystem=strict -p "User=$(id -un)" -p "ReadWritePaths=$probe/manager $probe/ais" /usr/bin/python3 "$probe/probe.py" "$probe/manager" "$probe/ais"
+          python - "$probe/manager/auth.sqlite" <<'PY'
+          import sqlite3,sys
+          with sqlite3.connect(sys.argv[1]) as db:
+              assert db.execute('SELECT password_hash FROM credential').fetchone()==('fixture',)
+          PY
       - name: Dashboard JavaScript syntax
         run: |
           python - <<'PY'

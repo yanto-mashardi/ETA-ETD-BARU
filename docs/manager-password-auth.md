@@ -20,3 +20,8 @@ py=$(tr '\0' '\n' < "/proc/$pid/cmdline" | head -n1)
 runuser -u bima2next -- "$py" /opt/BIMA2_NEXT/app/manager_auth.py reset
 ```
 The old rotate_cctv_admin_token.sh script is obsolete for Manager login; do not run it. This is an authentication-only release. Do not rerun the historical AIS installer from this main branch.
+
+## systemd storage permissions
+With ProtectSystem=strict, ownership alone is insufficient. The deployment installs deploy/systemd/40-manager-storage.conf as an additive drop-in allowing writes only to /var/lib/bima2-manager and /var/lib/bima2-ais, preserving existing protection and write paths. An actual write probe runs in the service mount namespace using the service UID. The probe removes its temporary files and rolls back the SQLite transaction. It does not reset passwords, change the AIS selection, or create a backup. A conflicting existing drop-in is rejected.
+
+For an already deployed instance reporting a readonly database, install the identical drop-in and restart only bima2-next. If the drop-in is already installed and login works, no repeat deployment or restart is necessary.
