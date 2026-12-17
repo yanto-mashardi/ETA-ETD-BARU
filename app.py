@@ -11,7 +11,9 @@ from engine import load_release,estimate
 from live import Live
 from stockflow import Ledger
 from health import notices
-from cctv_manager import router as cctv_router,admin
+from cctv_manager import router as cctv_router
+from manager_auth import router as auth_router, admin
+from fastapi import Request
 import yolo_publishers as yp
 from vessel_manager import router as vessel_router
 from fastapi import Response
@@ -20,6 +22,7 @@ ROOT=Path(os.getenv("BIMA2_NEXT_ROOT","/opt/BIMA2_NEXT"))
 AIS=Path(os.getenv("BIMA2_AIS_CSV","/opt/JAES_SIMULASI_BIMA2/data/01_DATA_SOURCE/AIS/realtime/ais_realtime.csv"))
 app=FastAPI(title="BIMA2 Next",docs_url=None,redoc_url=None)
 app.include_router(cctv_router)
+app.include_router(auth_router)
 app.include_router(vessel_router)
 lock=threading.Lock()
 release=None
@@ -96,21 +99,21 @@ class PublisherConfig(BaseModel):
     raw_motor:StrictInt
 
 @app.get("/api/inspection/yolo")
-def yolo_status(response:Response,authorization:str=Header(default="")):
-    admin(authorization);response.headers["Cache-Control"]="no-store"
+def yolo_status(response:Response,request:Request):
+    admin(request);response.headers["Cache-Control"]="no-store"
     if not live:raise HTTPException(503,"Not ready")
     return {"publishers":[yp.status(live.ledger,p) for p in yp.PORTS]}
 
 @app.put("/api/inspection/yolo/{port}")
-def yolo_config(port:str,body:PublisherConfig,response:Response,authorization:str=Header(default="")):
-    admin(authorization);response.headers["Cache-Control"]="no-store"
+def yolo_config(port:str,body:PublisherConfig,response:Response,request:Request):
+    admin(request);response.headers["Cache-Control"]="no-store"
     if not live:raise HTTPException(503,"Not ready")
     try:return yp.configure(live.ledger,port,body.device,body.enabled,body.raw_car,body.raw_motor)
     except ValueError as e:raise HTTPException(422,str(e))
 
 @app.post("/api/inspection/yolo/{port}/connection")
-def yolo_connection(port:str,response:Response,authorization:str=Header(default="")):
-    admin(authorization);response.headers["Cache-Control"]="no-store"
+def yolo_connection(port:str,response:Response,request:Request):
+    admin(request);response.headers["Cache-Control"]="no-store"
     if not live:raise HTTPException(503,"Not ready")
     return yp.credentials(live.ledger,port)
 

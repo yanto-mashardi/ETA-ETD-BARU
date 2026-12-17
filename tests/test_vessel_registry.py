@@ -13,6 +13,7 @@ import vessel_registry as vr
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from vessel_manager import router
+import manager_auth as ma
 from events import classify
 from trajectories import normalize
 from live import Live
@@ -30,7 +31,7 @@ class RegistryTests(unittest.TestCase):
         self.addCleanup(self.temp.cleanup)
         self.path=Path(self.temp.name)/"vessels.json"
         vr.atomic_write(self.path,vr.initial())
-        self.env=patch.dict(os.environ,{"BIMA2_VESSEL_REGISTRY":str(self.path),"BIMA2_CCTV_ADMIN_TOKEN":"unit-test-token"},clear=False)
+        self.env=patch.dict(os.environ,{"BIMA2_VESSEL_REGISTRY":str(self.path),"BIMA2_MANAGER_AUTH_DB":str(self.path.parent/"auth.sqlite")},clear=False)
         self.env.start();self.addCleanup(self.env.stop)
     def change(self,selected,add=()):
         old=vr.read_registry()
@@ -61,12 +62,14 @@ class RegistryTests(unittest.TestCase):
         result=parse_qs(urlsplit(vr.query_url(url,[MMSI],True)).query)
         self.assertEqual(set(result["vesselList[]"]),{MMSI,"50862783"})
     def test_admin_and_revision(self):
-        app=FastAPI();app.include_router(router)
-        client=TestClient(app)
+        ma.initialize("test-password-123")
+        app=FastAPI();app.include_router(router);app.include_router(ma.router)
+        client=TestClient(app,base_url="https://testserver")
         url="/api/inspection/vessels"
         self.assertEqual(client.get(url).status_code,401)
-        self.assertEqual(client.put(url,json={"revision":0,"vessels":[]}).status_code,401)
-        h={"Authorization":"Bearer unit-test-token"}
+        self.assertEqual(client.put(url,json={"revision":0,"vessels":[]},headers={"X-BIMA2-Manager":"1"}).status_code,401)
+        h={"X-BIMA2-Manager":"1"}
+        self.assertEqual(client.post("/api/inspection/auth/login",json={"password":"test-password-123"},headers=h).status_code,200)
         data=client.get(url,headers=h).json()
         self.assertEqual(len(data["vessels"]),5)
         rows=[{"mmsi":v["mmsi"],"active":False} for v in data["vessels"]]

@@ -5,7 +5,8 @@ from datetime import datetime,timezone
 from urllib.request import Request,urlopen
 from urllib.parse import urlencode,quote
 from urllib.error import HTTPError,URLError
-from fastapi import APIRouter,Header,HTTPException,Response
+from fastapi import APIRouter,HTTPException,Response,Request
+from manager_auth import admin
 from pydantic import BaseModel,Field
 router=APIRouter(prefix="/api/inspection/cctv")
 BASE=Path("/var/lib/bima2-cctv")
@@ -14,10 +15,6 @@ META=BASE/"devices.json"
 PORTS=("bengkalis","pakning")
 HOST="192.236.226.247"
 LOCK=threading.RLock()
-def admin(authorization):
-    token=os.getenv("BIMA2_CCTV_ADMIN_TOKEN","")
-    if not token:raise HTTPException(503,"CCTV manager not configured")
-    if not hmac.compare_digest(authorization,"Bearer "+token):raise HTTPException(401,"Unauthorized")
 def relay(path,method="GET"):
     try:
         with urlopen(Request("http://127.0.0.1:9997"+path,method=method),timeout=3) as r:
@@ -50,8 +47,8 @@ def connection_fields(port,user,password):
     return {"url":server+"/"+key,"server":server,"stream_key":key,"rtsp_url":"rtsp://"+HOST+":8554/live/"+port}
 
 @router.post("/{port}/connection")
-def connection(port:str,response:Response,authorization:str=Header(default="")):
-    admin(authorization)
+def connection(port:str,response:Response,request:Request):
+    admin(request)
     response.headers["Cache-Control"]="no-store"
     if port not in PORTS:raise HTTPException(404,"Unknown port")
     with LOCK:
@@ -66,14 +63,14 @@ class Change(BaseModel):
     password:str=Field(default="",max_length=128)
     enabled:bool=True
 @router.get("")
-def status(response:Response,authorization:str=Header(default="")):
-    admin(authorization);response.headers["Cache-Control"]="no-store"
+def status(response:Response,request:Request):
+    admin(request);response.headers["Cache-Control"]="no-store"
     with LOCK:
         cfg=read(CONFIG);meta=read(META)
         return {"cameras":[view(p,cfg,meta) for p in PORTS]}
 @router.put("/{port}")
-def change(port:str,body:Change,response:Response,authorization:str=Header(default="")):
-    admin(authorization);response.headers["Cache-Control"]="no-store"
+def change(port:str,body:Change,response:Response,request:Request):
+    admin(request);response.headers["Cache-Control"]="no-store"
     if port not in PORTS:raise HTTPException(404,"Unknown port")
     if body.username in ("any","campus_reader","campus_validation","validation_relay"):raise HTTPException(422,"Reserved username")
     if body.password and not re.fullmatch(r"[A-Za-z0-9_-]{6,128}",body.password):raise HTTPException(422,"Password: 6–128 letters, digits, underscore or hyphen")
@@ -141,12 +138,12 @@ def reader_users(cfg,name,body):
     if body.enabled:users.append({"user":name,"pass":password,"permissions":[{"action":"read","path":reader_prefix(name)+port} for port in PORTS if port in body.ports]})
     return users
 @router.get("/readers/accounts")
-def readers(response:Response,authorization:str=Header(default="")):
-    admin(authorization);response.headers["Cache-Control"]="no-store"
+def readers(response:Response,request:Request):
+    admin(request);response.headers["Cache-Control"]="no-store"
     with LOCK:return {"accounts":[reader_view(read(CONFIG),name) for name in READER_NAMES]}
 @router.put("/readers/accounts/{name}")
-def update_reader(name:str,body:ReaderChange,response:Response,authorization:str=Header(default="")):
-    admin(authorization);response.headers["Cache-Control"]="no-store"
+def update_reader(name:str,body:ReaderChange,response:Response,request:Request):
+    admin(request);response.headers["Cache-Control"]="no-store"
     with LOCK:
         cfg=read(CONFIG);updated=dict(cfg);updated["authInternalUsers"]=reader_users(cfg,name,body)
         before=reader_account(cfg,name);after=reader_account(updated,name)
@@ -170,8 +167,8 @@ def update_reader(name:str,body:ReaderChange,response:Response,authorization:str
             result["disconnected"]=disconnect_validation()
         return result
 @router.post("/readers/accounts/{name}/connection")
-def reader_connection(name:str,response:Response,authorization:str=Header(default="")):
-    admin(authorization);response.headers["Cache-Control"]="no-store"
+def reader_connection(name:str,response:Response,request:Request):
+    admin(request);response.headers["Cache-Control"]="no-store"
     with LOCK:
         u=reader_account(read(CONFIG),name)
         if not u:raise HTTPException(409,"Reader disabled")
@@ -195,6 +192,6 @@ def disconnect_validation():
     for sid in ids:relay("/v3/rtspsessions/kick/"+sid,"POST")
     return len(ids)
 @router.post("/readers/validation/disconnect")
-def kick_validation(response:Response,authorization:str=Header(default="")):
-    admin(authorization);response.headers["Cache-Control"]="no-store"
+def kick_validation(response:Response,request:Request):
+    admin(request);response.headers["Cache-Control"]="no-store"
     with LOCK:return {"disconnected":disconnect_validation()}
